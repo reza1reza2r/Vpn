@@ -20,12 +20,13 @@ android {
         applicationId = "com.reza.vpn"
         minSdk = 24
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
 
-        // Default to arm64-v8a (all modern phones, including Reza's Samsung) to keep the APK small.
-        // Override with -PABI_FILTER="arm64-v8a,armeabi-v7a" for a wider build.
-        val abiFilter = providers.gradleProperty("ABI_FILTER").getOrElse("arm64-v8a")
+        // Universal build: include every ABI present inside libv2ray.aar
+        // (armeabi-v7a, arm64-v8a, x86, x86_64) so the APK installs on all Android phones.
+        // Override with -PABI_FILTER="arm64-v8a" for a smaller arm64-only build.
+        val abiFilter = providers.gradleProperty("ABI_FILTER").getOrElse("armeabi-v7a,arm64-v8a,x86,x86_64")
         ndk {
             abiFilters += abiFilter.split(",").map { it.trim() }.filter { it.isNotEmpty() }
         }
