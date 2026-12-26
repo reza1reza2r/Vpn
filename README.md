@@ -25,4 +25,4 @@ curl -fL -o app/libs/libv2ray.aar \
   https://github.com/2dust/AndroidLibXrayLite/releases/download/v26.12.22/libv2ray.aar
 ```
 
-ورک‌فلو آمادهٔ GitHub Actions در مسیر `.github/workflows/build-apk.yml` قرار دارد (ساخت تست‌ها + APK و آپلود به Release نسخهٔ `v1.0.0`).
+ورک‌فلو آمادهٔ GitHub Actions در فایل `ci/build-apk.yml` قرار دارد. برای فعال‌سازی بیلد خودکار، محتوای آن را در گیت‌هاب روی مسیر `.github/workflows/build-apk.yml` کپی کنید (افزودن مستقیم فایل ورک‌فلو با توکن ربات ممکن نیست و مجوز `workflows` می‌خواهد). ورک‌فلو تست‌ها را اجرا می‌کند، APK را می‌سازد و به Release نسخهٔ `v1.0.0` آپلود می‌کند.

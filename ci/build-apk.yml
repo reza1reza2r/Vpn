@@ -1,0 +1,81 @@
+name: Build Reza APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  LIBV2RAY_VERSION: "v26.12.22"
+  LIBV2RAY_URL: "https://github.com/2dust/AndroidLibXrayLite/releases/download/v26.12.22/libv2ray.aar"
+
+jobs:
+  build:
+    name: Build debug APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Download verified libv2ray.aar (AndroidLibXrayLite ${{ env.LIBV2RAY_VERSION }})
+        run: |
+          mkdir -p app/libs
+          curl -fL --retry 3 --retry-delay 5 -o app/libs/libv2ray.aar "$LIBV2RAY_URL"
+          ls -lh app/libs/libv2ray.aar
+
+      - name: Run unit tests
+        run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
+
+      - name: Build debug APK
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Prepare artifacts
+        run: |
+          mkdir -p artifact
+          cp app/build/outputs/apk/debug/app-debug.apk artifact/Reza-debug.apk
+          ls -lh artifact/Reza-debug.apk
+          sha256sum artifact/Reza-debug.apk | tee artifact/Reza-debug.apk.sha256
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Reza-debug-apk
+          path: |
+            artifact/Reza-debug.apk
+            artifact/Reza-debug.apk.sha256
+          if-no-files-found: error
+
+      - name: Publish / update GitHub release v1.0.0
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v1.0.0 -R "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload v1.0.0 artifact/Reza-debug.apk artifact/Reza-debug.apk.sha256 -R "${{ github.repository }}" --clobber
+          else
+            gh release create v1.0.0 artifact/Reza-debug.apk artifact/Reza-debug.apk.sha256 \
+              -R "${{ github.repository }}" \
+              --title "Reza VPN v1.0.0" \
+              --notes "Reza VPN client (Xray-core) — debug APK built automatically by GitHub Actions."
+          fi
+          echo "Release: https://github.com/${{ github.repository }}/releases/download/v1.0.0/Reza-debug.apk"
