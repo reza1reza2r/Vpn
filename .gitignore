@@ -1,0 +1,14 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+# Downloaded at CI time from the verified AndroidLibXrayLite release
+/app/libs/libv2ray.aar
+*.apk
+*.aab

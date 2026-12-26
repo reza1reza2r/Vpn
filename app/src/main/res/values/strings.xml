@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Reza</string>
+    <string name="vpn_channel_name">VPN connection</string>
+    <string name="vpn_channel_desc">Reza VPN tunnel status</string>
+    <string name="vpn_notification_connected">Connected</string>
+    <string name="vpn_notification_disconnected">Not connected</string>
+    <string name="vpn_notification_stop">Disconnect</string>
+</resources>
