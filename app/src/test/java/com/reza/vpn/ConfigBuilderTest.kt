@@ -41,7 +41,7 @@ class ConfigBuilderTest {
         assertEquals(3, inbounds.size())
         val tun = inbounds.first { it.asJsonObject.get("protocol").asString == "tun" }.asJsonObject
         assertEquals("xray0", tun.getAsJsonObject("settings").get("name").asString)
-        assertEquals(1500, tun.getAsJsonObject("settings").get("MTU").asInt)
+        assertEquals(1500, tun.getAsJsonObject("settings").get("mtu").asInt)
         assertEquals("tun", tun.get("tag").asString)
         assertTrue(tun.getAsJsonObject("sniffing").get("enabled").asBoolean)
 
@@ -51,20 +51,22 @@ class ConfigBuilderTest {
         assertEquals(listOf("proxy", "direct", "block", "dns-out"), tags)
         val proxy = outbounds[0].asJsonObject
         assertEquals("vless", proxy.get("protocol").asString)
-        val vnext = proxy.getAsJsonObject("settings").getAsJsonArray("vnext")[0].asJsonObject
-        assertEquals("example.com", vnext.get("address").asString)
-        assertEquals(443, vnext.get("port").asInt)
-        val user = vnext.getAsJsonArray("users")[0].asJsonObject
-        assertEquals("11111111-2222-3333-4444-555555555555", user.get("id").asString)
-        assertEquals("none", user.get("encryption").asString)
-        assertEquals("xtls-rprx-vision", user.get("flow").asString)
+        // v1.0.6: Xray-core v26.12.22 requires flat outbound settings (no `vnext` array).
+        val settings = proxy.getAsJsonObject("settings")
+        assertFalse(settings.has("vnext"))
+        assertEquals("example.com", settings.get("address").asString)
+        assertEquals(443, settings.get("port").asInt)
+        assertEquals("11111111-2222-3333-4444-555555555555", settings.get("id").asString)
+        assertEquals("none", settings.get("encryption").asString)
+        assertEquals("xtls-rprx-vision", settings.get("flow").asString)
 
         val stream = proxy.getAsJsonObject("streamSettings")
         assertEquals("ws", stream.get("network").asString)
         assertEquals("tls", stream.get("security").asString)
         val ws = stream.getAsJsonObject("wsSettings")
         assertEquals("/ws", ws.get("path").asString)
-        assertEquals("cdn.example.com", ws.getAsJsonObject("headers").get("Host").asString)
+        assertEquals("cdn.example.com", ws.get("host").asString)
+        assertFalse(ws.has("headers"))
         val tls = stream.getAsJsonObject("tlsSettings")
         assertEquals("cdn.example.com", tls.get("serverName").asString)
         assertEquals("chrome", tls.get("fingerprint").asString)
@@ -117,11 +119,14 @@ class ConfigBuilderTest {
         )
         val ob = ConfigBuilder.outbound(p)
         assertEquals("vmess", ob.get("protocol").asString)
-        val user = ob.getAsJsonObject("settings").getAsJsonArray("vnext")[0].asJsonObject
-            .getAsJsonArray("users")[0].asJsonObject
-        assertEquals("id-1", user.get("id").asString)
-        assertEquals(0, user.get("alterId").asInt)
-        assertEquals("auto", user.get("security").asString)
+        val settings = ob.getAsJsonObject("settings")
+        assertFalse(settings.has("vnext"))
+        assertEquals("1.2.3.4", settings.get("address").asString)
+        assertEquals(80, settings.get("port").asInt)
+        assertEquals("id-1", settings.get("id").asString)
+        assertEquals("auto", settings.get("security").asString)
+        // `alterId` is not part of the Xray-core v26 VMess outbound schema anymore.
+        assertFalse(settings.has("alterId"))
         assertEquals("none", ob.getAsJsonObject("streamSettings").get("security").asString)
     }
 
@@ -130,8 +135,11 @@ class ConfigBuilderTest {
         val p = Parser.parseUri("trojan://pw@t.example.com:443?sni=t.example.com#t")!!
         val ob = ConfigBuilder.outbound(p)
         assertEquals("trojan", ob.get("protocol").asString)
-        val server = ob.getAsJsonObject("settings").getAsJsonArray("servers")[0].asJsonObject
-        assertEquals("pw", server.get("password").asString)
+        val settings = ob.getAsJsonObject("settings")
+        assertFalse(settings.has("servers"))
+        assertEquals("t.example.com", settings.get("address").asString)
+        assertEquals(443, settings.get("port").asInt)
+        assertEquals("pw", settings.get("password").asString)
         assertEquals("tls", ob.getAsJsonObject("streamSettings").get("security").asString)
         assertEquals("t.example.com", ob.getAsJsonObject("streamSettings").getAsJsonObject("tlsSettings").get("serverName").asString)
     }
@@ -144,9 +152,143 @@ class ConfigBuilderTest {
         )
         val ob = ConfigBuilder.outbound(p)
         assertEquals("shadowsocks", ob.get("protocol").asString)
-        val server = ob.getAsJsonObject("settings").getAsJsonArray("servers")[0].asJsonObject
-        assertEquals("aes-256-gcm", server.get("method").asString)
-        assertEquals("pw", server.get("password").asString)
+        val settings = ob.getAsJsonObject("settings")
+        assertFalse(settings.has("servers"))
+        assertEquals("5.6.7.8", settings.get("address").asString)
+        assertEquals(8388, settings.get("port").asInt)
+        assertEquals("aes-256-gcm", settings.get("method").asString)
+        assertEquals("pw", settings.get("password").asString)
+    }
+
+    // ───────────────────────── v1.0.6 flat outbound schema (Xray-core v26.12.22) ─────────────────────────
+
+    @Test
+    fun buildsSocksOutboundWithFlatSettings() {
+        val p = Parser.parseUri("socks://dXNlcjpwYXNz@proxy.example.com:1080#s")!!
+        assertEquals(ProtocolType.SOCKS, p.protocol)
+        val ob = ConfigBuilder.outbound(p)
+        assertEquals("socks", ob.get("protocol").asString)
+        val settings = ob.getAsJsonObject("settings")
+        assertFalse(settings.has("servers"))
+        assertEquals("proxy.example.com", settings.get("address").asString)
+        assertEquals(1080, settings.get("port").asInt)
+        assertEquals("user", settings.get("user").asString)
+        assertEquals("pass", settings.get("pass").asString)
+    }
+
+    @Test
+    fun buildsHttpOutboundWithFlatSettings() {
+        // Same shape as the config from Reza's screenshot: host pan.hospitaldt.ir:16451 with user/pass.
+        val p = Parser.parseUri("http://alice:s3cret@pan.hospitaldt.ir:16451#http")!!
+        assertEquals(ProtocolType.HTTP, p.protocol)
+        val ob = ConfigBuilder.outbound(p)
+        assertEquals("http", ob.get("protocol").asString)
+        val settings = ob.getAsJsonObject("settings")
+        assertFalse(settings.has("servers"))
+        assertEquals("pan.hospitaldt.ir", settings.get("address").asString)
+        assertEquals(16451, settings.get("port").asInt)
+        assertEquals("alice", settings.get("user").asString)
+        assertEquals("s3cret", settings.get("pass").asString)
+        assertNull(ob.get("streamSettings"))
+    }
+
+    @Test
+    fun anonymousHttpOutboundOmitsCredentials() {
+        val p = Profile(name = "http", protocol = ProtocolType.HTTP, host = "1.2.3.4", port = 8080, network = "tcp", security = "none")
+        val settings = ConfigBuilder.outbound(p).getAsJsonObject("settings")
+        assertEquals("1.2.3.4", settings.get("address").asString)
+        assertEquals(8080, settings.get("port").asInt)
+        assertFalse(settings.has("user"))
+        assertFalse(settings.has("pass"))
+        assertFalse(settings.has("servers"))
+    }
+
+    @Test
+    fun allProxyOutboundsUseFlatSettingsOnly() {
+        val profiles = listOf(
+            vlessProfile(),
+            Profile(name = "vmess", protocol = ProtocolType.VMESS, host = "v.example.com", port = 443, uuid = "11111111-2222-3333-4444-555555555555"),
+            Parser.parseUri("trojan://pw@t.example.com:443#t")!!,
+            Profile(name = "ss", protocol = ProtocolType.SHADOWSOCKS, host = "s.example.com", port = 8388, method = "aes-256-gcm", password = "pw"),
+            Parser.parseUri("socks://dXNlcjpwYXNz@s.example.com:1080#s")!!,
+            Parser.parseUri("http://alice:s3cret@p.example.com:8080#h")!!
+        )
+        for (p in profiles) {
+            val settings = ConfigBuilder.outbound(p).getAsJsonObject("settings")
+            assertFalse("${p.protocol}: vnext still emitted", settings.has("vnext"))
+            assertFalse("${p.protocol}: servers still emitted", settings.has("servers"))
+            assertNotNull("${p.protocol}: address missing", settings.get("address"))
+            assertNotNull("${p.protocol}: port missing", settings.get("port"))
+        }
+    }
+
+    @Test
+    fun rawJsonLegacyNestedOutboundsAreMigrated() {
+        val raw = """{"outbounds":[
+            {"tag":"proxy","protocol":"vless","settings":{"vnext":[{"address":"v.example.com","port":443,"users":[{"id":"11111111-2222-3333-4444-555555555555","encryption":"none","flow":"xtls-rprx-vision"}]}]},"streamSettings":{"network":"tcp","security":"tls"}},
+            {"tag":"t2","protocol":"trojan","settings":{"servers":[{"address":"t.example.com","port":443,"password":"tpw"}]}},
+            {"tag":"t3","protocol":"shadowsocks","settings":{"servers":[{"address":"s.example.com","port":8388,"method":"aes-256-gcm","password":"spw"}]}},
+            {"tag":"t4","protocol":"socks","settings":{"servers":[{"address":"k.example.com","port":1080,"users":[{"user":"u1","pass":"p1"}]}]}},
+            {"tag":"t5","protocol":"http","settings":{"servers":[{"address":"h.example.com","port":8080,"users":[{"user":"u2","pass":"p2"}]}]}},
+            {"tag":"t6","protocol":"vmess","settings":{"vnext":[{"address":"m.example.com","port":443,"users":[{"id":"22222222-2222-3333-4444-555555555555","security":"auto","alterId":0}]}]}},
+            {"tag":"direct","protocol":"freedom","settings":{}}
+        ]}"""
+        val p = Profile(name = "raw", protocol = ProtocolType.JSON, rawJson = raw)
+        val root = JsonParser.parseString(ConfigBuilder.build(p, ConfigBuilder.Options())).asJsonObject
+        val obs = root.getAsJsonArray("outbounds")
+        for (el in obs) {
+            val settings = el.asJsonObject.getAsJsonObject("settings")
+            assertFalse(settings.has("vnext"))
+            if (el.asJsonObject.get("protocol").asString != "freedom") assertFalse(settings.has("servers"))
+        }
+        val vless = obs.first { it.asJsonObject.get("tag").asString == "proxy" }.asJsonObject
+        assertEquals("v.example.com", vless.getAsJsonObject("settings").get("address").asString)
+        assertEquals(443, vless.getAsJsonObject("settings").get("port").asInt)
+        assertEquals("11111111-2222-3333-4444-555555555555", vless.getAsJsonObject("settings").get("id").asString)
+        assertEquals("none", vless.getAsJsonObject("settings").get("encryption").asString)
+        assertEquals("xtls-rprx-vision", vless.getAsJsonObject("settings").get("flow").asString)
+        assertEquals("tls", vless.getAsJsonObject("streamSettings").get("security").asString)
+        val trojan = obs.first { it.asJsonObject.get("tag").asString == "t2" }.asJsonObject.getAsJsonObject("settings")
+        assertEquals("tpw", trojan.get("password").asString)
+        val ss = obs.first { it.asJsonObject.get("tag").asString == "t3" }.asJsonObject.getAsJsonObject("settings")
+        assertEquals("aes-256-gcm", ss.get("method").asString)
+        assertEquals("spw", ss.get("password").asString)
+        val socks = obs.first { it.asJsonObject.get("tag").asString == "t4" }.asJsonObject.getAsJsonObject("settings")
+        assertEquals("u1", socks.get("user").asString)
+        assertEquals("p1", socks.get("pass").asString)
+        val http = obs.first { it.asJsonObject.get("tag").asString == "t5" }.asJsonObject.getAsJsonObject("settings")
+        assertEquals("h.example.com", http.get("address").asString)
+        assertEquals("u2", http.get("user").asString)
+        assertEquals("p2", http.get("pass").asString)
+        val vmess = obs.first { it.asJsonObject.get("tag").asString == "t6" }.asJsonObject.getAsJsonObject("settings")
+        assertEquals("m.example.com", vmess.get("address").asString)
+        assertEquals("22222222-2222-3333-4444-555555555555", vmess.get("id").asString)
+        assertEquals("auto", vmess.get("security").asString)
+    }
+
+    @Test
+    fun measureConfigMigratesLegacyJsonOutbounds() {
+        val raw = """{"outbounds":[{"tag":"proxy","protocol":"http","settings":{"servers":[{"address":"pan.hospitaldt.ir","port":16451,"users":[{"user":"u","pass":"p"}]}]}}]}"""
+        val p = Profile(name = "raw", protocol = ProtocolType.JSON, rawJson = raw)
+        val root = JsonParser.parseString(ConfigBuilder.buildForMeasure(p)).asJsonObject
+        val settings = root.getAsJsonArray("outbounds")[0].asJsonObject.getAsJsonObject("settings")
+        assertFalse(settings.has("servers"))
+        assertEquals("pan.hospitaldt.ir", settings.get("address").asString)
+        assertEquals(16451, settings.get("port").asInt)
+        assertEquals("u", settings.get("user").asString)
+        assertEquals("p", settings.get("pass").asString)
+    }
+
+    @Test
+    fun jsonProfileOutboundMigratesLegacyServers() {
+        val raw = """{"outbounds":[{"protocol":"socks","settings":{"servers":[{"address":"k.example.com","port":1080,"users":[{"user":"u","pass":"p"}]}]}}]}"""
+        val p = Profile(name = "raw", protocol = ProtocolType.JSON, rawJson = raw)
+        val ob = ConfigBuilder.outbound(p)
+        assertEquals("proxy", ob.get("tag").asString)
+        val settings = ob.getAsJsonObject("settings")
+        assertFalse(settings.has("servers"))
+        assertEquals("k.example.com", settings.get("address").asString)
+        assertEquals("u", settings.get("user").asString)
     }
 
     @Test

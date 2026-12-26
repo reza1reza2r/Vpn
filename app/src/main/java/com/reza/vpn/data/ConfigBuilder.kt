@@ -109,6 +109,7 @@ object ConfigBuilder {
             } catch (_: Exception) {
                 JsonObject()
             }
+            migrateRawOutbounds(root)
             root.remove("inbounds")
             root.add("inbounds", JsonArray())
             root.remove("stats")
@@ -168,7 +169,8 @@ object ConfigBuilder {
         addProperty("protocol", "tun")
         add("settings", JsonObject().apply {
             addProperty("name", "xray0")
-            addProperty("MTU", opt.mtu)
+            // Xray-core TunConfig json tag is lowercase `mtu` (infra/conf/tun.go).
+            addProperty("mtu", opt.mtu)
             addProperty("userLevel", 8)
         })
         add("sniffing", sniffing(opt))
@@ -199,113 +201,75 @@ object ConfigBuilder {
         }
     }
 
+    // v1.0.6: Xray-core in libv2ray v26.12.22 (commit cb0b20ee851, XTLS/Xray-core PR #7505 + #7599)
+    // removed the legacy nested outbound format (`settings.vnext[]` for VLESS/VMess and
+    // `settings.servers[]` for Trojan/Shadowsocks/SOCKS/HTTP) and refuses to start when it is
+    // present ("The feature HTTP outbound \"settings.servers\" has been removed and migrated to
+    // flat \"settings\""). Every proxy outbound below therefore writes the flat schema of the
+    // matching struct in infra/conf/*.go of that Xray-core commit:
+    //   vless:       address, port, level, email, id, flow, seed, encryption, multiplex, ...
+    //   vmess:       address, port, level, email, id, security, experiments, multiplex
+    //   trojan:      address, port, level, email, password
+    //   shadowsocks: address, port, level, email, method, password
+    //   socks:       address, port, level, email, user, pass
+    //   http:        address, port, level, email, user, pass, headers
+
+    private fun flatSettings(p: Profile): JsonObject = JsonObject().apply {
+        addProperty("address", p.host)
+        addProperty("port", p.port)
+    }
+
     private fun vlessOutbound(p: Profile, allowInsecure: Boolean): JsonObject {
-        val settings = JsonObject().apply {
-            add("vnext", JsonArray().apply {
-                add(JsonObject().apply {
-                    addProperty("address", p.host)
-                    addProperty("port", p.port)
-                    add("users", JsonArray().apply {
-                        add(JsonObject().apply {
-                            addProperty("id", p.uuid)
-                            addProperty("encryption", p.method.ifBlank { "none" })
-                            if (p.flow.isNotBlank()) addProperty("flow", p.flow)
-                            addProperty("level", 0)
-                        })
-                    })
-                })
-            })
+        val settings = flatSettings(p).apply {
+            addProperty("id", p.uuid)
+            addProperty("encryption", p.method.ifBlank { "none" })
+            if (p.flow.isNotBlank()) addProperty("flow", p.flow)
         }
         return proxy("vless", settings, streamSettings(p, allowInsecure))
     }
 
     private fun vmessOutbound(p: Profile, allowInsecure: Boolean): JsonObject {
-        val settings = JsonObject().apply {
-            add("vnext", JsonArray().apply {
-                add(JsonObject().apply {
-                    addProperty("address", p.host)
-                    addProperty("port", p.port)
-                    add("users", JsonArray().apply {
-                        add(JsonObject().apply {
-                            addProperty("id", p.uuid)
-                            addProperty("alterId", p.alterId)
-                            addProperty("security", p.method.ifBlank { "auto" })
-                            addProperty("level", 0)
-                        })
-                    })
-                })
-            })
+        val settings = flatSettings(p).apply {
+            addProperty("id", p.uuid)
+            // Xray-core v26 removed `alterId` from the VMess outbound schema (AEAD only).
+            addProperty("security", p.method.ifBlank { "auto" })
         }
         return proxy("vmess", settings, streamSettings(p, allowInsecure))
     }
 
     private fun trojanOutbound(p: Profile, allowInsecure: Boolean): JsonObject {
-        val settings = JsonObject().apply {
-            add("servers", JsonArray().apply {
-                add(JsonObject().apply {
-                    addProperty("address", p.host)
-                    addProperty("port", p.port)
-                    addProperty("password", p.password)
-                    if (p.flow.isNotBlank()) addProperty("flow", p.flow)
-                    addProperty("level", 0)
-                })
-            })
+        val settings = flatSettings(p).apply {
+            addProperty("password", p.password)
+            // The flat TrojanClientConfig schema has no `flow` field (it is only parsed on VLESS).
         }
         val eff = if (p.security.isBlank()) p.copy(security = "tls") else p
         return proxy("trojan", settings, streamSettings(eff, allowInsecure))
     }
 
     private fun shadowsocksOutbound(p: Profile, allowInsecure: Boolean): JsonObject {
-        val settings = JsonObject().apply {
-            add("servers", JsonArray().apply {
-                add(JsonObject().apply {
-                    addProperty("address", p.host)
-                    addProperty("port", p.port)
-                    addProperty("method", p.method)
-                    addProperty("password", p.password)
-                    addProperty("level", 0)
-                })
-            })
+        val settings = flatSettings(p).apply {
+            addProperty("method", p.method)
+            addProperty("password", p.password)
         }
         return proxy("shadowsocks", settings, streamSettings(p, allowInsecure))
     }
 
     private fun socksOutbound(p: Profile): JsonObject {
-        val settings = JsonObject().apply {
-            add("servers", JsonArray().apply {
-                add(JsonObject().apply {
-                    addProperty("address", p.host)
-                    addProperty("port", p.port)
-                    if (p.username.isNotBlank()) {
-                        add("users", JsonArray().apply {
-                            add(JsonObject().apply {
-                                addProperty("user", p.username)
-                                addProperty("pass", p.password)
-                            })
-                        })
-                    }
-                })
-            })
+        val settings = flatSettings(p).apply {
+            if (p.username.isNotBlank()) {
+                addProperty("user", p.username)
+                addProperty("pass", p.password)
+            }
         }
         return proxy("socks", settings, null)
     }
 
     private fun httpOutbound(p: Profile, allowInsecure: Boolean): JsonObject {
-        val settings = JsonObject().apply {
-            add("servers", JsonArray().apply {
-                add(JsonObject().apply {
-                    addProperty("address", p.host)
-                    addProperty("port", p.port)
-                    if (p.username.isNotBlank()) {
-                        add("users", JsonArray().apply {
-                            add(JsonObject().apply {
-                                addProperty("user", p.username)
-                                addProperty("pass", p.password)
-                            })
-                        })
-                    }
-                })
-            })
+        val settings = flatSettings(p).apply {
+            if (p.username.isNotBlank()) {
+                addProperty("user", p.username)
+                addProperty("pass", p.password)
+            }
         }
         val stream = if (p.security.equals("tls", true)) streamSettings(p, allowInsecure) else null
         return proxy("http", settings, stream)
@@ -356,12 +320,14 @@ object ConfigBuilder {
         } catch (_: Exception) {
             null
         }
-        val outbounds = root?.getAsJsonArray("outbounds")
+        val outbounds = root?.get("outbounds")?.takeIf { it.isJsonArray }?.asJsonArray
         if (outbounds != null) {
             for (el in outbounds) {
                 val ob = el.takeIf { it.isJsonObject }?.asJsonObject ?: continue
-                val proto = ob.get("protocol")?.asString?.lowercase().orEmpty()
+                val proto = ob.get("protocol")?.takeIf { it.isJsonPrimitive }?.asString?.lowercase().orEmpty()
                 if (proto != "freedom" && proto != "blackhole" && proto != "dns") {
+                    // A raw JSON profile may still carry the removed nested vnext[]/servers[] shape.
+                    migrateLegacyOutbound(ob)
                     if (!ob.has("tag")) ob.addProperty("tag", TAG_PROXY)
                     return ob
                 }
@@ -371,6 +337,80 @@ object ConfigBuilder {
             addProperty("tag", TAG_PROXY)
             addProperty("protocol", "freedom")
         }
+    }
+
+    // ───────────────────────── legacy nested outbound migration (v1.0.6) ─────────────────────────
+
+    /** Legacy nested array key that Xray-core v26.12.22 removed for each proxy protocol. */
+    private val NESTED_OUTBOUND_KEY = mapOf(
+        "vless" to "vnext",
+        "vmess" to "vnext",
+        "trojan" to "servers",
+        "shadowsocks" to "servers",
+        "socks" to "servers",
+        "http" to "servers"
+    )
+
+    /** Flat `settings` fields accepted by the Xray-core v26.12.22 outbound config structs. */
+    private val FLAT_OUTBOUND_FIELDS = mapOf(
+        "vless" to listOf("address", "port", "level", "email", "id", "flow", "seed", "encryption", "testpre"),
+        "vmess" to listOf("address", "port", "level", "email", "id", "security", "experiments"),
+        "trojan" to listOf("address", "port", "level", "email", "password"),
+        "shadowsocks" to listOf("address", "port", "level", "email", "method", "password"),
+        "socks" to listOf("address", "port", "level", "email", "user", "pass"),
+        "http" to listOf("address", "port", "level", "email", "user", "pass")
+    )
+
+    /**
+     * Flattens one legacy nested outbound (`settings.vnext[]` / `settings.servers[]`) into the
+     * flat schema in place. Works on both app-generated outbounds and user-supplied raw JSON
+     * configs. If a legacy list holds several servers/users, the first entry is kept (the app's
+     * profile model is single-server; Xray's flat schema holds one server per outbound).
+     *
+     * @return true when the outbound was migrated.
+     */
+    fun migrateLegacyOutbound(ob: JsonObject): Boolean {
+        val proto = ob.get("protocol")?.takeIf { it.isJsonPrimitive }?.asString?.lowercase() ?: return false
+        val listKey = NESTED_OUTBOUND_KEY[proto] ?: return false
+        val settings = ob.get("settings")?.takeIf { it.isJsonObject }?.asJsonObject ?: return false
+        val nested = settings.get(listKey)?.takeIf { it.isJsonArray }?.asJsonArray ?: return false
+        val entry = nested.firstOrNull { it.isJsonObject }?.asJsonObject ?: return false
+        val allowed = FLAT_OUTBOUND_FIELDS.getValue(proto)
+
+        val flat = JsonObject()
+        for (key in allowed) {
+            val v = entry.get(key)
+            if (v != null && v.isJsonPrimitive) flat.add(key, v.deepCopy())
+        }
+        // vnext[].users[0] holds id/flow/encryption/security/level/email for VLESS & VMess;
+        // servers[].users[0] holds user/pass for SOCKS & HTTP.
+        val user = entry.get("users")?.takeIf { it.isJsonArray }?.asJsonArray
+            ?.firstOrNull { it.isJsonObject }?.asJsonObject
+        if (user != null) {
+            for (key in allowed) {
+                if (flat.has(key)) continue
+                val v = user.get(key)
+                if (v != null && v.isJsonPrimitive) flat.add(key, v.deepCopy())
+            }
+        }
+        if (!flat.has("address") || !flat.has("port")) return false
+
+        settings.remove(listKey)
+        for (key in flat.keySet().toList()) {
+            if (!settings.has(key)) settings.add(key, flat.get(key).deepCopy())
+        }
+        return true
+    }
+
+    /** Migrates every legacy nested outbound in a raw config's `outbounds` array. Returns count. */
+    fun migrateRawOutbounds(root: JsonObject): Int {
+        val outbounds = root.get("outbounds")?.takeIf { it.isJsonArray }?.asJsonArray ?: return 0
+        var count = 0
+        for (el in outbounds) {
+            val ob = el.takeIf { it.isJsonObject }?.asJsonObject ?: continue
+            if (migrateLegacyOutbound(ob)) count++
+        }
+        return count
     }
 
     private fun proxy(protocol: String, settings: JsonObject, stream: JsonObject?): JsonObject =
@@ -414,7 +454,8 @@ object ConfigBuilder {
                 ss.add("wsSettings", JsonObject().apply {
                     addProperty("path", p.path.ifBlank { "/" })
                     if (host.isNotBlank()) {
-                        add("headers", JsonObject().apply { addProperty("Host", host) })
+                        // Xray-core v26 reads the independent `host` field (Host inside `headers` is deprecated).
+                        addProperty("host", host)
                     }
                 })
             }
@@ -754,7 +795,9 @@ object ConfigBuilder {
                 })
             }
         }
-        val outbounds = root.getAsJsonArray("outbounds")
+        // Migrate removed nested outbound shapes (settings.vnext[] / settings.servers[]) of raw configs.
+        migrateRawOutbounds(root)
+        val outbounds = root.get("outbounds")?.takeIf { it.isJsonArray }?.asJsonArray
         if (outbounds != null && outbounds.size() > 0) {
             val first = outbounds[0].takeIf { it.isJsonObject }?.asJsonObject
             if (first != null && !first.has("tag")) first.addProperty("tag", TAG_PROXY)

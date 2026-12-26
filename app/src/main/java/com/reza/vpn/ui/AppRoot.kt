@@ -566,13 +566,14 @@ private fun BottomTabItem(
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = if (selected) Cyan else TextSecondary,
+            // v1.0.6 (Reza: «پایینش آبیه سفید باشه بهتره»): selected tab is crisp white, not cyan.
+            tint = if (selected) Color.White else TextSecondary,
             modifier = Modifier.size(24.dp)
         )
         Spacer(Modifier.height(4.dp))
         Text(
             text = label,
-            color = if (selected) Cyan else TextSecondary,
+            color = if (selected) Color.White else TextSecondary,
             fontSize = 12.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
         )
