@@ -356,4 +356,25 @@ class ParserTest {
         assertEquals(0, report.added)
         assertTrue(report.skippedCount >= 1)
     }
+
+    @Test
+    fun parsesPcsAndVcnFromShareLinks() {
+        val hash = "54807151BD83523FEE9081F08D708AECB59A3F3E75F154D7E96D35F51149FF8E"
+        val vless = Parser.parseUri("vless://uuid@a.com:443?security=tls&pcs=$hash&vcn=test.dom.com#p")!!
+        assertEquals(hash, vless.pinnedPeerCertSha256)
+        assertEquals("test.dom.com", vless.verifyPeerCertByName)
+
+        val trojan = Parser.parseUri("trojan://pw@b.com:443?pcs=$hash&vcn=b.com#t")!!
+        assertEquals(hash, trojan.pinnedPeerCertSha256)
+        assertEquals("b.com", trojan.verifyPeerCertByName)
+
+        val vmessJson = """{"v":"2","ps":"vm","add":"c.com","port":"443","id":"uuid-vmess","aid":"0","scy":"auto","net":"ws","type":"none","host":"c.com","path":"/p","tls":"tls","sni":"c.com","pcs":"$hash","vcn":"c.com"}"""
+        val vmess = Parser.parseUri("vmess://" + b64(vmessJson))!!
+        assertEquals(hash, vmess.pinnedPeerCertSha256)
+        assertEquals("c.com", vmess.verifyPeerCertByName)
+
+        val plain = Parser.parseUri("vless://uuid@a.com:443?security=tls#plain")!!
+        assertNull(plain.pinnedPeerCertSha256)
+        assertNull(plain.verifyPeerCertByName)
+    }
 }

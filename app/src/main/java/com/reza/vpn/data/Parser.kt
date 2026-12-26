@@ -233,6 +233,9 @@ object Parser {
             alpn = decodeComponent(q["alpn"] ?: ""),
             headerType = if (type == "tcp" && headerType == "http") "http" else "",
             allowInsecure = isTrue(q["allowInsecure"]) || isTrue(q["insecure"]) || isTrue(q["allow_insecure"]),
+            // v1.0.8: Xray-core v26 share-link replacements for the removed allowInsecure: pcs/vcn.
+            pinnedPeerCertSha256 = param(q, "pcs", "pinnedPeerCertSha256", "pinned_peer_cert_sha256").takeIf { it.isNotBlank() },
+            verifyPeerCertByName = param(q, "vcn", "verifyPeerCertByName", "verify_peer_cert_by_name").takeIf { it.isNotBlank() },
             rawUri = uri
         )
     }
@@ -316,6 +319,8 @@ object Parser {
             shortId = json.str("sid"),
             spiderX = json.str("spx"),
             allowInsecure = isTrue(json.str("allowInsecure")) || isTrue(json.str("skip-cert-verify")) || isTrue(json.str("allow_insecure")),
+            pinnedPeerCertSha256 = json.str("pcs").ifBlank { json.str("pinnedPeerCertSha256") }.takeIf { it.isNotBlank() },
+            verifyPeerCertByName = json.str("vcn").ifBlank { json.str("verifyPeerCertByName") }.takeIf { it.isNotBlank() },
             rawUri = uri
         )
     }
@@ -355,6 +360,8 @@ object Parser {
             alpn = decodeComponent(q["alpn"] ?: ""),
             headerType = if (type == "tcp" && headerType == "http") "http" else "",
             allowInsecure = isTrue(q["allowInsecure"]) || isTrue(q["insecure"]),
+            pinnedPeerCertSha256 = param(q, "pcs", "pinnedPeerCertSha256", "pinned_peer_cert_sha256").takeIf { it.isNotBlank() },
+            verifyPeerCertByName = param(q, "vcn", "verifyPeerCertByName", "verify_peer_cert_by_name").takeIf { it.isNotBlank() },
             rawUri = uri
         )
     }

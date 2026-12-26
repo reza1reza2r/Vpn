@@ -14,10 +14,10 @@ val rezaKeyAlias: String = System.getenv("REZA_KEY_ALIAS") ?: "reza"
 
 android {
     namespace = "com.reza.vpn"
-    // v1.0.7: fix xray.xudp.basekey crash (CoreEnv no longer passes the UUID deviceId as the
-    // XUDP basekey), WireGuard outbound reserved/remoteDNS schema for Xray-core v26.12.22,
-    // and a fully monochrome obsidian + frosted white-glass UI (no cyan/teal tints anywhere).
-    // Keeps all Android 17 / v2rayNG 2.3.15 settings from v1.0.5-1.0.6.
+    // v1.0.8: Xray-core v26.12.22 removed TLS `allowInsecure` (hard config error). ConfigBuilder
+    // never emits it now, strips it from raw JSON configs, and supports its replacements
+    // pinnedPeerCertSha256 (pcs) / verifyPeerCertByName (vcn) from share links.
+    // Keeps all Android 17 / v2rayNG 2.3.15 settings and the monochrome theme from v1.0.5-1.0.7.
     compileSdk = 37
     buildToolsVersion = "37.0.0"
 
@@ -25,8 +25,8 @@ android {
         applicationId = "com.reza.vpn"
         minSdk = 24
         targetSdk = 37
-        versionCode = 8
-        versionName = "1.0.7"
+        versionCode = 9
+        versionName = "1.0.8"
 
         // v1.0.4 is an arm64-v8a build (Reza's Galaxy A54, same ABI as v2rayNG 2.3.15 arm64).
         // Override with -PABI_FILTER="armeabi-v7a,arm64-v8a,x86,x86_64" for a universal build.

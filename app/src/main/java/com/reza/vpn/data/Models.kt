@@ -51,6 +51,12 @@ data class Profile(
     /** tcp header obfuscation, e.g. "http" (vless/vmess `headerType=http`). */
     val headerType: String = "",
     val allowInsecure: Boolean = false,
+    // v1.0.8: Xray-core v26 removed TLS `allowInsecure`; these two replace it in TLSConfig.
+    // Nullable because profiles persisted before v1.0.8 lack these fields (Gson leaves them null).
+    /** `pinnedPeerCertSha256` (share link `pcs`): comma-separated hex SHA-256 certificate pins. */
+    val pinnedPeerCertSha256: String? = null,
+    /** `verifyPeerCertByName` (share link `vcn`): comma-separated DNS names to verify the cert against. */
+    val verifyPeerCertByName: String? = null,
     // WireGuard
     val privateKey: String = "",
     val peerPublicKey: String = "",

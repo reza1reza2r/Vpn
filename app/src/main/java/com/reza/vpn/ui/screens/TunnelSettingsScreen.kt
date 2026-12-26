@@ -93,14 +93,8 @@ fun TunnelSettingsScreen(
             }
             HairlineDivider(Modifier.padding(vertical = 10.dp))
 
-            SwitchSettingRow(
-                title = "AllowInsecure",
-                checked = settings.allowInsecure,
-                onCheckedChange = { v -> onSettingsChange { it.copy(allowInsecure = v) } },
-                subtitle = "When TLS, the default allowInsecure"
-            )
-            HairlineDivider(Modifier.padding(vertical = 10.dp))
-
+            // v1.0.8: the AllowInsecure switch was removed — Xray-core v26.12.22 refuses to start
+            // with allowInsecure (migrated to pcs/vcn, editable per config in Edit config).
             SwitchSettingRow(
                 title = "Enable local proxy",
                 checked = settings.enableLocalProxy,

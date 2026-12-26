@@ -1,6 +1,7 @@
 package com.reza.vpn.data
 
 import com.google.gson.JsonArray
+import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 
@@ -35,7 +36,6 @@ object ConfigBuilder {
         val enableFakeDns: Boolean = false,
         val vpnDns: String = "8.8.8.8",
         val routeMode: String = "bypass_iran",
-        val allowInsecure: Boolean = false,
         val includeTun: Boolean = true,
         val mtu: Int = 1500,
         val logLevel: String = "warning",
@@ -63,7 +63,6 @@ object ConfigBuilder {
                 enableFakeDns = settings.enableFakeDns,
                 vpnDns = settings.vpnDns,
                 routeMode = settings.routeMode,
-                allowInsecure = settings.allowInsecure,
                 includeTun = includeTun,
                 mtu = mtu,
                 customRules = settings.customRules,
@@ -85,7 +84,7 @@ object ConfigBuilder {
         root.add("policy", policy())
         root.add("inbounds", inbounds(options))
         val outbounds = JsonArray()
-        outbounds.add(outbound(profile, options.allowInsecure))
+        outbounds.add(outbound(profile))
         outbounds.add(directOutbound())
         outbounds.add(blockOutbound())
         outbounds.add(dnsOutbound())
@@ -102,7 +101,7 @@ object ConfigBuilder {
     }
 
     /** Minimal config used by `Libv2ray.measureOutboundDelay` for latency tests. */
-    fun buildForMeasure(profile: Profile, allowInsecure: Boolean = false): String {
+    fun buildForMeasure(profile: Profile): String {
         if (profile.protocol == ProtocolType.JSON && profile.rawJson.isNotBlank()) {
             val root = try {
                 JsonParser.parseString(profile.rawJson).asJsonObject
@@ -110,6 +109,7 @@ object ConfigBuilder {
                 JsonObject()
             }
             migrateRawOutbounds(root)
+            stripRemovedTlsFields(root)
             root.remove("inbounds")
             root.add("inbounds", JsonArray())
             root.remove("stats")
@@ -122,7 +122,7 @@ object ConfigBuilder {
         root.add("log", JsonObject().apply { addProperty("loglevel", "warning") })
         root.add("inbounds", JsonArray())
         val outbounds = JsonArray()
-        outbounds.add(outbound(profile, allowInsecure))
+        outbounds.add(outbound(profile))
         outbounds.add(directOutbound())
         outbounds.add(blockOutbound())
         root.add("outbounds", outbounds)
@@ -188,14 +188,14 @@ object ConfigBuilder {
 
     // ───────────────────────── outbounds ─────────────────────────
 
-    fun outbound(profile: Profile, allowInsecure: Boolean = false): JsonObject {
+    fun outbound(profile: Profile): JsonObject {
         return when (profile.protocol) {
-            ProtocolType.VLESS -> vlessOutbound(profile, allowInsecure)
-            ProtocolType.VMESS -> vmessOutbound(profile, allowInsecure)
-            ProtocolType.TROJAN -> trojanOutbound(profile, allowInsecure)
-            ProtocolType.SHADOWSOCKS -> shadowsocksOutbound(profile, allowInsecure)
+            ProtocolType.VLESS -> vlessOutbound(profile)
+            ProtocolType.VMESS -> vmessOutbound(profile)
+            ProtocolType.TROJAN -> trojanOutbound(profile)
+            ProtocolType.SHADOWSOCKS -> shadowsocksOutbound(profile)
             ProtocolType.SOCKS -> socksOutbound(profile)
-            ProtocolType.HTTP -> httpOutbound(profile, allowInsecure)
+            ProtocolType.HTTP -> httpOutbound(profile)
             ProtocolType.WIREGUARD -> wireguardOutbound(profile)
             ProtocolType.JSON -> parseRawOutbound(profile.rawJson)
         }
@@ -219,39 +219,39 @@ object ConfigBuilder {
         addProperty("port", p.port)
     }
 
-    private fun vlessOutbound(p: Profile, allowInsecure: Boolean): JsonObject {
+    private fun vlessOutbound(p: Profile): JsonObject {
         val settings = flatSettings(p).apply {
             addProperty("id", p.uuid)
             addProperty("encryption", p.method.ifBlank { "none" })
             if (p.flow.isNotBlank()) addProperty("flow", p.flow)
         }
-        return proxy("vless", settings, streamSettings(p, allowInsecure))
+        return proxy("vless", settings, streamSettings(p))
     }
 
-    private fun vmessOutbound(p: Profile, allowInsecure: Boolean): JsonObject {
+    private fun vmessOutbound(p: Profile): JsonObject {
         val settings = flatSettings(p).apply {
             addProperty("id", p.uuid)
             // Xray-core v26 removed `alterId` from the VMess outbound schema (AEAD only).
             addProperty("security", p.method.ifBlank { "auto" })
         }
-        return proxy("vmess", settings, streamSettings(p, allowInsecure))
+        return proxy("vmess", settings, streamSettings(p))
     }
 
-    private fun trojanOutbound(p: Profile, allowInsecure: Boolean): JsonObject {
+    private fun trojanOutbound(p: Profile): JsonObject {
         val settings = flatSettings(p).apply {
             addProperty("password", p.password)
             // The flat TrojanClientConfig schema has no `flow` field (it is only parsed on VLESS).
         }
         val eff = if (p.security.isBlank()) p.copy(security = "tls") else p
-        return proxy("trojan", settings, streamSettings(eff, allowInsecure))
+        return proxy("trojan", settings, streamSettings(eff))
     }
 
-    private fun shadowsocksOutbound(p: Profile, allowInsecure: Boolean): JsonObject {
+    private fun shadowsocksOutbound(p: Profile): JsonObject {
         val settings = flatSettings(p).apply {
             addProperty("method", p.method)
             addProperty("password", p.password)
         }
-        return proxy("shadowsocks", settings, streamSettings(p, allowInsecure))
+        return proxy("shadowsocks", settings, streamSettings(p))
     }
 
     private fun socksOutbound(p: Profile): JsonObject {
@@ -264,14 +264,14 @@ object ConfigBuilder {
         return proxy("socks", settings, null)
     }
 
-    private fun httpOutbound(p: Profile, allowInsecure: Boolean): JsonObject {
+    private fun httpOutbound(p: Profile): JsonObject {
         val settings = flatSettings(p).apply {
             if (p.username.isNotBlank()) {
                 addProperty("user", p.username)
                 addProperty("pass", p.password)
             }
         }
-        val stream = if (p.security.equals("tls", true)) streamSettings(p, allowInsecure) else null
+        val stream = if (p.security.equals("tls", true)) streamSettings(p) else null
         return proxy("http", settings, stream)
     }
 
@@ -348,6 +348,7 @@ object ConfigBuilder {
         } catch (_: Exception) {
             null
         }
+        if (root != null) stripRemovedTlsFields(root)
         val outbounds = root?.get("outbounds")?.takeIf { it.isJsonArray }?.asJsonArray
         if (outbounds != null) {
             for (el in outbounds) {
@@ -398,6 +399,10 @@ object ConfigBuilder {
      * @return true when the outbound was migrated.
      */
     fun migrateLegacyOutbound(ob: JsonObject): Boolean {
+        // v1.0.8: Xray-core v26.12.22 refuses `tlsSettings.allowInsecure` with a removed-feature
+        // error (migrated to pinnedPeerCertSha256/verifyPeerCertByName), so strip it from every
+        // outbound encountered here — whatever its protocol or shape.
+        stripRemovedTlsFields(ob)
         val proto = ob.get("protocol")?.takeIf { it.isJsonPrimitive }?.asString?.lowercase() ?: return false
         val listKey = NESTED_OUTBOUND_KEY[proto] ?: return false
         val settings = ob.get("settings")?.takeIf { it.isJsonObject }?.asJsonObject ?: return false
@@ -441,6 +446,36 @@ object ConfigBuilder {
         return count
     }
 
+    /**
+     * v1.0.8: removes TLS fields that Xray-core v26.12.22 refuses to load.
+     *
+     * `TLSConfig.Build()` in infra/conf/transport_security.go now returns
+     * `The feature "allowInsecure" has been removed and migrated to "pinnedPeerCertSha256"(pcs)
+     * and "verifyPeerCertByName"(vcn)` whenever it sees a truthy `allowInsecure`. It is stripped
+     * from every `tlsSettings` object anywhere in the config (outbounds, inbounds, nested
+     * `downloadSettings`, ...), in place. Returns how many fields were removed.
+     */
+    fun stripRemovedTlsFields(node: JsonElement): Int {
+        var count = 0
+        when {
+            node.isJsonObject -> {
+                val obj = node.asJsonObject
+                val tls = obj.get("tlsSettings")?.takeIf { it.isJsonObject }?.asJsonObject
+                if (tls != null && tls.has("allowInsecure")) {
+                    tls.remove("allowInsecure")
+                    count++
+                }
+                for (key in obj.keySet().toList()) {
+                    count += stripRemovedTlsFields(obj.get(key))
+                }
+            }
+            node.isJsonArray -> {
+                for (el in node.asJsonArray) count += stripRemovedTlsFields(el)
+            }
+        }
+        return count
+    }
+
     private fun proxy(protocol: String, settings: JsonObject, stream: JsonObject?): JsonObject =
         JsonObject().apply {
             addProperty("tag", TAG_PROXY)
@@ -469,10 +504,20 @@ object ConfigBuilder {
 
     // ───────────────────────── stream settings ─────────────────────────
 
-    fun streamSettings(p: Profile, allowInsecure: Boolean): JsonObject {
+    fun streamSettings(p: Profile): JsonObject {
         val network = p.network.ifBlank { "tcp" }.lowercase()
         val ss = JsonObject()
-        val effNetwork = if (network == "http") "h2" else network
+        // v1.0.8: Xray-core v26.12.22 removed the legacy HTTP (h2/http/h3) and QUIC transports
+        // (`TransportProtocol.Build` returns a removed-feature error and points to XHTTP). Map
+        // those profiles onto XHTTP stream-one so the core can start and dial; such profiles
+        // could not load at all before. Other networks pass through unchanged.
+        var legacyHttpTransport = false
+        var legacyQuicTransport = false
+        val effNetwork = when (network) {
+            "http", "h2", "h3" -> { legacyHttpTransport = true; "xhttp" }
+            "quic" -> { legacyQuicTransport = true; "xhttp" }
+            else -> network
+        }
         ss.addProperty("network", effNetwork)
         var sniExt = ""
         when (effNetwork) {
@@ -500,18 +545,12 @@ object ConfigBuilder {
                 sniExt = host
                 ss.add("xhttpSettings", JsonObject().apply {
                     addProperty("path", p.path.ifBlank { "/" })
-                    addProperty("host", host)
-                    if (p.mode.isNotBlank()) addProperty("mode", p.mode)
-                })
-            }
-            "h2" -> {
-                val host = p.hostHeader.ifBlank { p.sni }
-                sniExt = host
-                ss.add("httpSettings", JsonObject().apply {
-                    add("host", JsonArray().apply {
-                        host.split(",").map { it.trim() }.filter { it.isNotEmpty() }.forEach { add(it) }
-                    })
-                    addProperty("path", p.path.ifBlank { "/" })
+                    if (host.isNotBlank()) addProperty("host", host)
+                    val mode = when {
+                        legacyHttpTransport || legacyQuicTransport -> "stream-one"
+                        else -> p.mode.trim().lowercase().takeIf { it in XHTTP_MODES } ?: ""
+                    }
+                    if (mode.isNotBlank()) addProperty("mode", mode)
                 })
             }
             "grpc" -> {
@@ -555,7 +594,7 @@ object ConfigBuilder {
         when (p.security.lowercase()) {
             "tls" -> {
                 ss.addProperty("security", "tls")
-                ss.add("tlsSettings", tlsSettings(p, allowInsecure, sniExt))
+                ss.add("tlsSettings", tlsSettings(p, sniExt, preferH3 = legacyQuicTransport))
             }
             "reality" -> {
                 ss.addProperty("security", "reality")
@@ -572,18 +611,59 @@ object ConfigBuilder {
         return ss
     }
 
-    private fun tlsSettings(p: Profile, allowInsecure: Boolean, sniExt: String): JsonObject =
+    private val XHTTP_MODES = setOf("auto", "packet-up", "stream-up", "stream-one")
+
+    private fun tlsSettings(p: Profile, sniExt: String, preferH3: Boolean = false): JsonObject =
         JsonObject().apply {
             val sni = effectiveSni(p, sniExt)
             if (sni.isNotBlank()) addProperty("serverName", sni)
-            addProperty("allowInsecure", allowInsecure || p.allowInsecure)
+            // v1.0.8: Xray-core v26.12.22 removed `allowInsecure` (TLSConfig.Build aborts with
+            // PrintRemovedFeatureError). Its replacements are pinnedPeerCertSha256 (pcs) and
+            // verifyPeerCertByName (vcn); emit each only when non-blank and valid for TLSConfig.
+            normalizePinnedPeerCertSha256(p.pinnedPeerCertSha256)?.let { addProperty("pinnedPeerCertSha256", it) }
+            normalizeVerifyPeerCertByName(p.verifyPeerCertByName)?.let { addProperty("verifyPeerCertByName", it) }
             if (p.fingerprint.isNotBlank()) addProperty("fingerprint", p.fingerprint)
-            if (p.alpn.isNotBlank()) {
+            // XHTTP over QUIC (H3) is selected when TLS ALPN is exactly "h3".
+            val alpn = if (preferH3) "h3" else p.alpn.orEmpty()
+            if (alpn.isNotBlank()) {
                 add("alpn", JsonArray().apply {
-                    p.alpn.split(",").map { it.trim() }.filter { it.isNotEmpty() }.forEach { add(it) }
+                    alpn.split(",").map { it.trim() }.filter { it.isNotEmpty() }.forEach { add(it) }
                 })
             }
         }
+
+    /**
+     * Validates/normalizes `pinnedPeerCertSha256` the way Xray-core v26.12.22 TLSConfig.Build()
+     * parses it: comma-separated, spaces trimmed, optional ':' separators removed, each value must
+     * hex-decode to exactly 32 bytes (64 hex chars). Invalid entries are dropped and null is
+     * returned when nothing valid remains (Xray refuses to start on an invalid pin).
+     */
+    fun normalizePinnedPeerCertSha256(raw: String?): String? {
+        if (raw.isNullOrBlank()) return null
+        val valid = raw.split(',')
+            .map { it.trim().replace(":", "") }
+            .filter { v -> v.length == 64 && v.all { c -> c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F' } }
+            .map { it.lowercase() }
+            .distinct()
+        return valid.takeIf { it.isNotEmpty() }?.joinToString(",")
+    }
+
+    /**
+     * Validates `verifyPeerCertByName` (vcn): TLSConfig.Build() splits on ',' and trims each entry,
+     * then x509 verifies the leaf certificate against it as a DNS name. Keep usable hostnames
+     * (and Xray's special "FromMitM" value); drop anything else.
+     */
+    fun normalizeVerifyPeerCertByName(raw: String?): String? {
+        if (raw.isNullOrBlank()) return null
+        val valid = raw.split(',')
+            .map { it.trim() }
+            .filter { v ->
+                v.isNotEmpty() && v.length <= 253 &&
+                    v.all { c -> c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c == '.' || c == '-' || c == '_' }
+            }
+            .distinct()
+        return valid.takeIf { it.isNotEmpty() }?.joinToString(",")
+    }
 
     private fun effectiveSni(p: Profile, sniExt: String): String {
         if (p.sni.isNotBlank()) return p.sni
@@ -825,6 +905,9 @@ object ConfigBuilder {
         }
         // Migrate removed nested outbound shapes (settings.vnext[] / settings.servers[]) of raw configs.
         migrateRawOutbounds(root)
+        // Strip the removed tlsSettings.allowInsecure from every streamSettings in the raw config
+        // (inbounds included — migrateRawOutbounds only walks the outbounds array).
+        stripRemovedTlsFields(root)
         val outbounds = root.get("outbounds")?.takeIf { it.isJsonArray }?.asJsonArray
         if (outbounds != null && outbounds.size() > 0) {
             val first = outbounds[0].takeIf { it.isJsonObject }?.asJsonObject

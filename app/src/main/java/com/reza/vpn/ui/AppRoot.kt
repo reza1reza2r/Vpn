@@ -249,7 +249,7 @@ fun AppRoot() {
                     if (best.ping <= 0) {
                         var bestPing = Long.MAX_VALUE
                         for (p in all) {
-                            val ms = PingTester.ping(context, p, s.allowInsecure)
+                            val ms = PingTester.ping(context, p)
                             Repo.setPing(p.id, ms)
                             if (ms > 0 && ms < bestPing) {
                                 bestPing = ms
@@ -301,7 +301,7 @@ fun AppRoot() {
         if (!pinging.contains(profile.id)) {
             scope.launch {
                 Repo.setPinging(profile.id, true)
-                val ms = PingTester.ping(context, profile, Repo.settings.value.allowInsecure)
+                val ms = PingTester.ping(context, profile)
                 Repo.setPing(profile.id, ms)
                 Repo.setPinging(profile.id, false)
             }
@@ -315,7 +315,6 @@ fun AppRoot() {
                 PingTester.pingAll(
                     context = context,
                     profiles = targets,
-                    allowInsecure = Repo.settings.value.allowInsecure,
                     onStart = { Repo.setPinging(it.id, true) },
                     onResult = { p, ms ->
                         Repo.setPing(p.id, ms)

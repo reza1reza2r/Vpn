@@ -15,18 +15,14 @@ import libv2ray.Libv2ray
 
 object PingTester {
     /** Measures real latency through Xray-core (`measureOutboundDelay`). Returns ms or -1 on failure. */
-    suspend fun ping(context: Context, profile: Profile, allowInsecure: Boolean): Long = withContext(Dispatchers.IO) {
+    suspend fun ping(context: Context, profile: Profile): Long = withContext(Dispatchers.IO) {
         try {
             // v1.0.5: make sure Xray's env (and geoip/geosite files) are ready before measuring.
             try {
                 CoreEnv.ensureInitialized(context.applicationContext)
             } catch (_: Throwable) {
             }
-            val config = if (profile.protocol == ProtocolType.JSON) {
-                ConfigBuilder.buildForMeasure(profile, allowInsecure)
-            } else {
-                ConfigBuilder.buildForMeasure(profile, allowInsecure)
-            }
+            val config = ConfigBuilder.buildForMeasure(profile)
             var best = -1L
             for (url in ConfigBuilder.DELAY_TEST_URLS) {
                 val r = try {
@@ -49,7 +45,6 @@ object PingTester {
     suspend fun pingAll(
         context: Context,
         profiles: List<Profile>,
-        allowInsecure: Boolean,
         onStart: (Profile) -> Unit = {},
         onResult: (Profile, Long) -> Unit
     ) = coroutineScope {
@@ -58,7 +53,7 @@ object PingTester {
             async(Dispatchers.IO) {
                 semaphore.withPermit {
                     withContext(Dispatchers.Main) { onStart(profile) }
-                    val result = ping(context, profile, allowInsecure)
+                    val result = ping(context, profile)
                     withContext(Dispatchers.Main) { onResult(profile, result) }
                 }
             }

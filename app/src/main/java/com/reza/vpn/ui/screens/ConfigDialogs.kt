@@ -168,7 +168,10 @@ fun EditProfileDialog(
     var shortId by remember { mutableStateOf(initial?.shortId ?: "") }
     var spiderX by remember { mutableStateOf(initial?.spiderX ?: "") }
     var alpn by remember { mutableStateOf(initial?.alpn ?: "") }
-    var allowInsecure by remember { mutableStateOf(initial?.allowInsecure ?: false) }
+    // v1.0.8: Xray-core v26 removed TLS allowInsecure; pcs (pinnedPeerCertSha256) and
+    // vcn (verifyPeerCertByName) replace it in the TLSConfig schema.
+    var pinnedCert by remember { mutableStateOf(initial?.pinnedPeerCertSha256 ?: "") }
+    var verifyCertName by remember { mutableStateOf(initial?.verifyPeerCertByName ?: "") }
     var privateKey by remember { mutableStateOf(initial?.privateKey ?: "") }
     var peerPublicKey by remember { mutableStateOf(initial?.peerPublicKey ?: "") }
     var presharedKey by remember { mutableStateOf(initial?.presharedKey ?: "") }
@@ -270,15 +273,8 @@ fun EditProfileDialog(
                 EditField("Reality ShortId", shortId, { shortId = it })
                 EditField("Reality SpiderX", spiderX, { spiderX = it }, "/")
                 EditField("ALPN", alpn, { alpn = it }, "h2,http/1.1")
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "AllowInsecure",
-                        color = TextPrimary,
-                        fontSize = 14.sp,
-                        modifier = Modifier.weight(1f)
-                    )
-                    RezaSwitch(checked = allowInsecure, onCheckedChange = { allowInsecure = it })
-                }
+                EditField("Cert pin SHA-256 (pcs, optional)", pinnedCert, { pinnedCert = it }, "64 hex chars, commas separate pins")
+                EditField("Verify cert by name (vcn, optional)", verifyCertName, { verifyCertName = it }, "example.com")
             }
         }
 
@@ -328,7 +324,8 @@ fun EditProfileDialog(
                         shortId = shortId.trim(),
                         spiderX = spiderX.trim(),
                         alpn = alpn.trim(),
-                        allowInsecure = allowInsecure,
+                        pinnedPeerCertSha256 = pinnedCert.trim().takeIf { it.isNotEmpty() },
+                        verifyPeerCertByName = verifyCertName.trim().takeIf { it.isNotEmpty() },
                         privateKey = privateKey.trim(),
                         peerPublicKey = peerPublicKey.trim(),
                         presharedKey = presharedKey.trim(),
