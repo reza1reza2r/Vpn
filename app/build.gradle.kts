@@ -14,9 +14,10 @@ val rezaKeyAlias: String = System.getenv("REZA_KEY_ALIAS") ?: "reza"
 
 android {
     namespace = "com.reza.vpn"
-    // v1.0.6: flat outbound settings for every proxy protocol (Xray-core v26.12.22 removed
-    // settings.vnext[]/settings.servers[]) + legacy raw-JSON migration + white active bottom tab.
-    // Keeps all Android 17 / v2rayNG 2.3.15 settings from v1.0.5.
+    // v1.0.7: fix xray.xudp.basekey crash (CoreEnv no longer passes the UUID deviceId as the
+    // XUDP basekey), WireGuard outbound reserved/remoteDNS schema for Xray-core v26.12.22,
+    // and a fully monochrome obsidian + frosted white-glass UI (no cyan/teal tints anywhere).
+    // Keeps all Android 17 / v2rayNG 2.3.15 settings from v1.0.5-1.0.6.
     compileSdk = 37
     buildToolsVersion = "37.0.0"
 
@@ -24,8 +25,8 @@ android {
         applicationId = "com.reza.vpn"
         minSdk = 24
         targetSdk = 37
-        versionCode = 7
-        versionName = "1.0.6"
+        versionCode = 8
+        versionName = "1.0.7"
 
         // v1.0.4 is an arm64-v8a build (Reza's Galaxy A54, same ABI as v2rayNG 2.3.15 arm64).
         // Override with -PABI_FILTER="armeabi-v7a,arm64-v8a,x86,x86_64" for a universal build.

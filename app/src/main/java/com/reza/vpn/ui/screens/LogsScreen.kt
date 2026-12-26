@@ -25,7 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.reza.vpn.ui.components.BackHeader
-import com.reza.vpn.ui.theme.Cyan
+import com.reza.vpn.ui.theme.Accent
 import com.reza.vpn.ui.theme.TextSecondary
 import com.reza.vpn.ui.theme.TextSoft
 
@@ -53,7 +53,7 @@ fun LogsScreen(
             }
             Text(
                 text = "Clear",
-                color = Cyan,
+                color = Accent,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier

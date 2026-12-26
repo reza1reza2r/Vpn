@@ -43,7 +43,7 @@ import com.reza.vpn.data.AppSettings
 import com.reza.vpn.ui.components.BackHeader
 import com.reza.vpn.ui.components.PlainFieldBox
 import com.reza.vpn.ui.components.RezaSwitch
-import com.reza.vpn.ui.theme.Cyan
+import com.reza.vpn.ui.theme.Accent
 import com.reza.vpn.ui.theme.TextPrimary
 import com.reza.vpn.ui.theme.TextSecondary
 import kotlinx.coroutines.Dispatchers
@@ -109,7 +109,7 @@ fun PerAppScreen(
         Spacer(Modifier.height(10.dp))
         Text(
             text = "${settings.perAppSet.size} app(s) selected",
-            color = Cyan,
+            color = Accent,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium
         )
@@ -139,7 +139,7 @@ fun PerAppScreen(
     }
 }
 
-private val Color_Tint = androidx.compose.ui.graphics.Color(0xFF141C21)
+private val Color_Tint = androidx.compose.ui.graphics.Color(0xFF1C2126)
 
 @Composable
 private fun AppRow(
@@ -176,7 +176,7 @@ private fun AppRow(
             if (bmp != null) {
                 Image(bitmap = bmp, contentDescription = null, modifier = Modifier.size(34.dp))
             } else {
-                Text(label.take(1).uppercase(), color = Cyan, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(label.take(1).uppercase(), color = Accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
         Spacer(Modifier.width(12.dp))
@@ -201,8 +201,8 @@ private fun AppRow(
             checked = checked,
             onCheckedChange = onToggle,
             colors = CheckboxDefaults.colors(
-                checkedColor = Cyan,
-                checkmarkColor = androidx.compose.ui.graphics.Color(0xFF04242A),
+                checkedColor = Accent,
+                checkmarkColor = androidx.compose.ui.graphics.Color(0xFF0B0D10),
                 uncheckedColor = TextSecondary
             )
         )

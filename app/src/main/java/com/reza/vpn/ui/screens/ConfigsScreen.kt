@@ -74,10 +74,10 @@ import com.reza.vpn.ui.theme.BorderCol
 import com.reza.vpn.ui.theme.BorderSoft
 import com.reza.vpn.ui.theme.CardAlt
 import com.reza.vpn.ui.theme.CardBg
-import com.reza.vpn.ui.theme.Cyan
-import com.reza.vpn.ui.theme.CyanBright
-import com.reza.vpn.ui.theme.CyanDeep
-import com.reza.vpn.ui.theme.CyanTint
+import com.reza.vpn.ui.theme.Accent
+import com.reza.vpn.ui.theme.AccentGradientEnd
+import com.reza.vpn.ui.theme.AccentGradientStart
+import com.reza.vpn.ui.theme.AccentTint
 import com.reza.vpn.ui.theme.RedAccent
 import com.reza.vpn.ui.theme.TextPrimary
 import com.reza.vpn.ui.theme.TextSecondary
@@ -146,7 +146,7 @@ fun ConfigsScreen(
                 Icon(
                     imageVector = Icons.Outlined.QrCodeScanner,
                     contentDescription = "Scan QR code",
-                    tint = Cyan,
+                    tint = Accent,
                     modifier = Modifier.size(28.dp)
                 )
             }
@@ -155,7 +155,7 @@ fun ConfigsScreen(
                     Icon(
                         imageVector = Icons.Filled.Add,
                         contentDescription = "Add",
-                        tint = Cyan,
+                        tint = Accent,
                         modifier = Modifier.size(30.dp)
                     )
                 }
@@ -242,14 +242,14 @@ fun ConfigsScreen(
                     modifier = Modifier.background(CardAlt)
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Ping", color = if (settings.sortMode != "name") Cyan else TextPrimary) },
+                        text = { Text("Ping", color = if (settings.sortMode != "name") Accent else TextPrimary) },
                         onClick = {
                             sortOpen = false
                             onSortChange("ping")
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("Name", color = if (settings.sortMode == "name") Cyan else TextPrimary) },
+                        text = { Text("Name", color = if (settings.sortMode == "name") Accent else TextPrimary) },
                         onClick = {
                             sortOpen = false
                             onSortChange("name")
@@ -260,7 +260,7 @@ fun ConfigsScreen(
             Spacer(Modifier.weight(1f))
             Text(
                 text = "Ping All",
-                color = Cyan,
+                color = Accent,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
@@ -391,14 +391,14 @@ private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .clip(shape)
-            .background(if (selected) CyanTint else Color.Transparent)
-            .border(1.dp, if (selected) CyanDeep else BorderSoft, shape)
+            .background(if (selected) AccentTint else Color.Transparent)
+            .border(1.dp, if (selected) Color.White.copy(alpha = 0.55f) else BorderSoft, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
         Text(
             text = label,
-            color = if (selected) CyanBright else TextSoft,
+            color = if (selected) Color.White else TextSoft,
             fontSize = 14.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1
@@ -429,12 +429,12 @@ private fun SubscriptionCard(
                 contentAlignment = Alignment.Center
             ) {
                 if (updating) {
-                    CircularProgressIndicator(color = Cyan, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                    CircularProgressIndicator(color = Accent, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
                 } else {
                     Icon(
                         imageVector = Icons.Filled.Sync,
                         contentDescription = "Refresh",
-                        tint = Cyan,
+                        tint = Accent,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -456,8 +456,8 @@ private fun SubscriptionCard(
                         .fillMaxWidth()
                         .height(5.dp)
                         .clip(RoundedCornerShape(50)),
-                    color = CyanDeep,
-                    trackColor = Color(0xFF22303A)
+                    color = Color.White,
+                    trackColor = Color(0xFF2A3036)
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -478,7 +478,7 @@ private fun SubscriptionCard(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = "Last import: $summary",
-                        color = if (sub.lastSkipped > 0) Cyan else TextSoft,
+                        color = if (sub.lastSkipped > 0) Accent else TextSoft,
                         fontSize = 11.5.sp,
                         lineHeight = 15.sp
                     )
@@ -538,8 +538,8 @@ private fun ConfigCard(
     val shape = RoundedCornerShape(16.dp)
     val background = if (selected) {
         Modifier.background(
-            Brush.horizontalGradient(listOf(Color(0xFF1D6675), Color(0xFF11303A)))
-        ).border(1.dp, Cyan.copy(alpha = 0.55f), shape)
+            Brush.horizontalGradient(listOf(AccentGradientStart, AccentGradientEnd))
+        ).border(1.dp, Color.White.copy(alpha = 0.55f), shape)
     } else {
         Modifier.background(CardBg).border(1.dp, BorderCol, shape)
     }
@@ -571,7 +571,7 @@ private fun ConfigCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = profile.maskedHost(),
-                    color = if (selected) Color(0xFFD8F4F8) else TextSecondary,
+                    color = if (selected) Color(0xFFE5E7EB) else TextSecondary,
                     fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -580,7 +580,7 @@ private fun ConfigCard(
                 Spacer(Modifier.width(6.dp))
                 when {
                     pinging -> CircularProgressIndicator(
-                        color = Cyan,
+                        color = Accent,
                         strokeWidth = 2.dp,
                         modifier = Modifier.size(16.dp)
                     )

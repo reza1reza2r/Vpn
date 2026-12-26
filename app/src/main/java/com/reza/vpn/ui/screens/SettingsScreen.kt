@@ -56,7 +56,7 @@ import com.reza.vpn.ui.components.LabelText
 import com.reza.vpn.ui.components.SectionCard
 import com.reza.vpn.ui.components.SelectorText
 import com.reza.vpn.ui.theme.CardAlt
-import com.reza.vpn.ui.theme.Cyan
+import com.reza.vpn.ui.theme.Accent
 import com.reza.vpn.ui.theme.TextPrimary
 import com.reza.vpn.ui.theme.TextSecondary
 import com.reza.vpn.ui.theme.TextSoft
@@ -153,7 +153,7 @@ fun SettingsScreen(
                             Icon(
                                 imageVector = Icons.Outlined.ContentCopy,
                                 contentDescription = "Copy device ID",
-                                tint = Cyan,
+                                tint = Accent,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -223,7 +223,7 @@ fun SettingsScreen(
     if (showAppearance) {
         InfoDialog(
             title = "Appearance",
-            text = "Dark · cyan accent (V2Box style). The app always uses the dark theme tuned for this device.",
+            text = "Dark · obsidian black + frosted white glass (monochrome). The app always uses the dark theme tuned for this device.",
             onDismiss = { showAppearance = false }
         )
     }
@@ -271,7 +271,7 @@ private fun InfoDialog(title: String, text: String, onDismiss: () -> Unit) {
                         .padding(horizontal = 10.dp, vertical = 6.dp)
                         .align(Alignment.End)
                 ) {
-                    Text("OK", color = Cyan, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("OK", color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

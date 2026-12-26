@@ -44,7 +44,7 @@ import com.reza.vpn.ui.components.HairlineDivider
 import com.reza.vpn.ui.components.PlainFieldBox
 import com.reza.vpn.ui.components.SectionCard
 import com.reza.vpn.ui.theme.BorderSoft
-import com.reza.vpn.ui.theme.Cyan
+import com.reza.vpn.ui.theme.Accent
 import com.reza.vpn.ui.theme.RedAccent
 import com.reza.vpn.ui.theme.TextPrimary
 import com.reza.vpn.ui.theme.TextSecondary
@@ -86,8 +86,8 @@ fun RouteSettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(if (selected) Color(0xFF16343C) else Color.Transparent)
-                        .border(1.dp, if (selected) Cyan.copy(alpha = 0.6f) else Color.Transparent, RoundedCornerShape(12.dp))
+                        .background(if (selected) Color(0xFF23282E) else Color.Transparent)
+                        .border(1.dp, if (selected) Accent.copy(alpha = 0.6f) else Color.Transparent, RoundedCornerShape(12.dp))
                         .clickable { onSettingsChange { it.copy(routeMode = mode.id) } }
                         .padding(12.dp),
                     verticalAlignment = Alignment.Top
@@ -97,7 +97,7 @@ fun RouteSettingsScreen(
                             .padding(top = 3.dp)
                             .size(18.dp)
                             .clip(CircleShape)
-                            .border(2.dp, if (selected) Cyan else TextSecondary, CircleShape),
+                            .border(2.dp, if (selected) Accent else TextSecondary, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         if (selected) {
@@ -105,7 +105,7 @@ fun RouteSettingsScreen(
                                 modifier = Modifier
                                     .size(8.dp)
                                     .clip(CircleShape)
-                                    .background(Cyan)
+                                    .background(Accent)
                             )
                         }
                     }
@@ -113,7 +113,7 @@ fun RouteSettingsScreen(
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = mode.title,
-                            color = if (selected) Cyan else TextPrimary,
+                            color = if (selected) Accent else TextPrimary,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -155,7 +155,7 @@ fun RouteSettingsScreen(
                         newRule = ""
                     }
                 }) {
-                    Icon(Icons.Outlined.Add, contentDescription = "Add rule", tint = Cyan, modifier = Modifier.size(26.dp))
+                    Icon(Icons.Outlined.Add, contentDescription = "Add rule", tint = Accent, modifier = Modifier.size(26.dp))
                 }
             }
             if (ruleError.isNotBlank()) {

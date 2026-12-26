@@ -40,7 +40,7 @@ import com.reza.vpn.ui.components.HairlineDivider
 import com.reza.vpn.ui.components.SectionCard
 import com.reza.vpn.ui.components.SelectorText
 import com.reza.vpn.ui.theme.CardBgHigh
-import com.reza.vpn.ui.theme.Cyan
+import com.reza.vpn.ui.theme.Accent
 import com.reza.vpn.ui.theme.TextPrimary
 import com.reza.vpn.ui.theme.TextSecondary
 import com.reza.vpn.ui.theme.TextSoft
@@ -130,8 +130,8 @@ fun SpeedTestScreen(
                     steps = 8,
                     modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                     colors = SliderDefaults.colors(
-                        thumbColor = Cyan,
-                        activeTrackColor = Cyan,
+                        thumbColor = Accent,
+                        activeTrackColor = Accent,
                         inactiveTrackColor = Color(0xFF2A3036),
                         activeTickColor = Color.Transparent,
                         inactiveTickColor = Color.Transparent
@@ -164,7 +164,7 @@ fun SpeedTestScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
-                .background(Cyan)
+                .background(Accent)
                 .clickable(enabled = !running) {
                     if (running) return@clickable
                     val method = settings.speedMethod
@@ -214,11 +214,11 @@ fun SpeedTestScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (running) {
-                CircularProgressIndicator(color = Color(0xFF04242A), strokeWidth = 2.dp, modifier = Modifier.height(18.dp).width(18.dp))
+                CircularProgressIndicator(color = Color(0xFF0B0D10), strokeWidth = 2.dp, modifier = Modifier.height(18.dp).width(18.dp))
                 Spacer(Modifier.width(10.dp))
-                Text("Testing…", color = Color(0xFF04242A), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("Testing…", color = Color(0xFF0B0D10), fontSize = 15.sp, fontWeight = FontWeight.Bold)
             } else {
-                Text("Run Speed Test", color = Color(0xFF04242A), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("Run Speed Test", color = Color(0xFF0B0D10), fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
         }
 
@@ -227,7 +227,7 @@ fun SpeedTestScreen(
             SectionCard(contentPadding = 16.dp) {
                 Text(
                     text = text,
-                    color = if (resultOk == true) Cyan else Color(0xFFF0605D),
+                    color = if (resultOk == true) Accent else Color(0xFFF0605D),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium
                 )

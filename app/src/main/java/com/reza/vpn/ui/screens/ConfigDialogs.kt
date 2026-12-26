@@ -38,7 +38,7 @@ import com.reza.vpn.ui.components.PlainFieldBox
 import com.reza.vpn.ui.components.RezaSwitch
 import com.reza.vpn.ui.components.SelectorText
 import com.reza.vpn.ui.theme.CardAlt
-import com.reza.vpn.ui.theme.Cyan
+import com.reza.vpn.ui.theme.Accent
 import com.reza.vpn.ui.theme.RedAccent
 import com.reza.vpn.ui.theme.TextPrimary
 import com.reza.vpn.ui.theme.TextSecondary
@@ -97,13 +97,13 @@ private fun DialogButtons(
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(10.dp))
-                .background(if (confirmEnabled) Cyan else Color(0xFF2B3A3D))
+                .background(if (confirmEnabled) Color.White else Color(0xFF2B3036))
                 .clickable(enabled = confirmEnabled, onClick = onConfirm)
                 .padding(horizontal = 18.dp, vertical = 10.dp)
         ) {
             Text(
                 confirmLabel,
-                color = if (confirmEnabled) Color(0xFF04242A) else TextSecondary,
+                color = if (confirmEnabled) Color(0xFF0B0D10) else TextSecondary,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold
             )

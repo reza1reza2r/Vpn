@@ -77,7 +77,7 @@ import com.reza.vpn.ui.screens.SpeedTestScreen
 import com.reza.vpn.ui.screens.SubscriptionSettingsScreen
 import com.reza.vpn.ui.screens.TunnelSettingsScreen
 import com.reza.vpn.ui.theme.Bg
-import com.reza.vpn.ui.theme.Cyan
+import com.reza.vpn.ui.theme.Accent
 import com.reza.vpn.ui.theme.GreenPill
 import com.reza.vpn.ui.theme.TextSecondary
 import com.reza.vpn.ui.theme.TextSoft
@@ -506,7 +506,7 @@ private fun GlassBottomArea(
                 .fillMaxWidth()
                 .padding(top = 30.dp)
                 .clip(barShape)
-                .glass(shape = barShape, glow = Cyan, glowAlpha = if (connected) 0.22f else 0.13f)
+                .glass(shape = barShape, glow = Accent, glowAlpha = if (connected) 0.22f else 0.13f)
                 .padding(start = 20.dp, end = 20.dp, top = 13.dp, bottom = 12.dp)
         ) {
             Column {
@@ -520,7 +520,7 @@ private fun GlassBottomArea(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = if (connected) "Connected" else "Not connected",
-                        color = if (connected) Cyan else TextSoft,
+                        color = if (connected) Accent else TextSoft,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -595,7 +595,7 @@ fun PowerButton(
                     .drawBehind {
                         drawCircle(
                             brush = Brush.radialGradient(
-                                colors = listOf(Cyan.copy(alpha = 0.38f), Color.Transparent),
+                                colors = listOf(Accent.copy(alpha = 0.38f), Color.Transparent),
                                 radius = size.minDimension / 2f
                             )
                         )
@@ -606,13 +606,13 @@ fun PowerButton(
             modifier = Modifier
                 .size(62.dp)
                 .clip(CircleShape)
-                .glass(shape = CircleShape, glow = Cyan, glowAlpha = if (connected) 0.45f else 0.16f)
+                .glass(shape = CircleShape, glow = Accent, glowAlpha = if (connected) 0.45f else 0.16f)
                 .clickable(enabled = !busy, onClick = onClick),
             contentAlignment = Alignment.Center
         ) {
             if (busy) {
                 CircularProgressIndicator(
-                    color = Cyan,
+                    color = Accent,
                     strokeWidth = 2.5.dp,
                     modifier = Modifier.size(26.dp)
                 )
@@ -620,7 +620,7 @@ fun PowerButton(
                 Icon(
                     imageVector = Icons.Outlined.PowerSettingsNew,
                     contentDescription = "Connect / Disconnect",
-                    tint = if (connected) Cyan else Color(0xFFE8EDF1),
+                    tint = if (connected) Accent else Color(0xFFE8EDF1),
                     modifier = Modifier.size(30.dp)
                 )
             }

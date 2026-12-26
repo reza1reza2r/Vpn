@@ -61,12 +61,8 @@ import com.reza.vpn.ui.theme.BorderSoft
 import com.reza.vpn.ui.theme.CardAlt
 import com.reza.vpn.ui.theme.CardBg
 import com.reza.vpn.ui.theme.CardBgHigh
-import com.reza.vpn.ui.theme.Cyan
-import com.reza.vpn.ui.theme.CyanBright
-import com.reza.vpn.ui.theme.CyanTint
+import com.reza.vpn.ui.theme.Accent
 import com.reza.vpn.ui.theme.DividerCol
-import com.reza.vpn.ui.theme.GreenPill
-import com.reza.vpn.ui.theme.GreenPillText
 import com.reza.vpn.ui.theme.TextPrimary
 import com.reza.vpn.ui.theme.TextSecondary
 import com.reza.vpn.ui.theme.TextSoft
@@ -75,7 +71,7 @@ import com.reza.vpn.ui.theme.TrackOff
 /** Translucent "glass" surface: layered dark gradient + specular 1dp border + soft inner glow. */
 fun Modifier.glass(
     shape: Shape = RoundedCornerShape(30.dp),
-    glow: Color = Cyan,
+    glow: Color = Accent,
     glowAlpha: Float = 0.14f
 ): Modifier = this.drawWithCache {
     val outline = shape.createOutline(size, layoutDirection, this)
@@ -168,9 +164,10 @@ fun RezaSwitch(
         onCheckedChange = onCheckedChange,
         enabled = enabled,
         colors = SwitchDefaults.colors(
-            checkedThumbColor = Color.White,
-            checkedTrackColor = Cyan,
-            checkedBorderColor = Cyan,
+            // v1.0.7 monochrome: white track with a dark knob when on; white knob + dark track when off.
+            checkedThumbColor = Color(0xFF0B0D10),
+            checkedTrackColor = Color.White,
+            checkedBorderColor = Color.White,
             uncheckedThumbColor = Color.White,
             uncheckedTrackColor = TrackOff,
             uncheckedBorderColor = Color.Transparent
@@ -295,12 +292,12 @@ fun SelectorText(
                 .padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = value, color = Cyan, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(text = value, color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.width(4.dp))
             Icon(
                 imageVector = Icons.Filled.UnfoldMore,
                 contentDescription = null,
-                tint = Cyan,
+                tint = Accent,
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -315,7 +312,7 @@ fun SelectorText(
                     text = {
                         Text(
                             text = option,
-                            color = if (option == value) Cyan else TextPrimary,
+                            color = if (option == value) Accent else TextPrimary,
                             fontSize = 15.sp
                         )
                     },
@@ -355,11 +352,11 @@ fun FieldBox(
             onValueChange = onValueChange,
             singleLine = singleLine,
             textStyle = TextStyle(
-                color = Cyan,
+                color = Accent,
                 fontSize = textSize.sp,
                 fontFamily = FontFamily.Monospace
             ),
-            cursorBrush = SolidColor(Cyan),
+            cursorBrush = SolidColor(Accent),
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
             modifier = Modifier.fillMaxWidth()
         )
@@ -391,7 +388,7 @@ fun PlainFieldBox(
             onValueChange = onValueChange,
             singleLine = singleLine,
             textStyle = TextStyle(color = TextPrimary, fontSize = 14.sp),
-            cursorBrush = SolidColor(Cyan),
+            cursorBrush = SolidColor(Accent),
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
             modifier = Modifier.fillMaxWidth()
         )
@@ -438,14 +435,15 @@ fun LabelText(text: String, modifier: Modifier = Modifier) {
 
 data class ProtocolStyle(val strip: Color, val textColor: Color, val label: String, val dot: Color)
 
+// v1.0.7: every protocol strip is neutral obsidian/white glass (no cyan, teal, amber, purple or pink).
 fun protocolStyle(protocol: ProtocolType): ProtocolStyle = when (protocol) {
-    ProtocolType.VLESS -> ProtocolStyle(Color(0xFF5CE1E6), Color(0xFF062126), "VLESS", Color(0xFF5CE1E6))
+    ProtocolType.VLESS -> ProtocolStyle(Color(0xFF2E353D), Color(0xFFF2F4F6), "VLESS", Color(0xFFE5E7EB))
     ProtocolType.VMESS -> ProtocolStyle(Color(0xFF2A3037), Color(0xFFC6CDD3), "VMESS", Color(0xFF9AA3AB))
-    ProtocolType.TROJAN -> ProtocolStyle(Color(0xFF3B4C61), Color(0xFFC4D7EA), "TROJAN", Color(0xFF7FA6CC))
-    ProtocolType.SHADOWSOCKS -> ProtocolStyle(Color(0xFF2A3037), Color(0xFFC6CDD3), "SS", Color(0xFFB08BE6))
-    ProtocolType.WIREGUARD -> ProtocolStyle(Color(0xFF2DD4BF), Color(0xFF04231E), "WG", Color(0xFF2DD4BF))
-    ProtocolType.SOCKS -> ProtocolStyle(Color(0xFFD99A2B), Color(0xFF2A1A00), "SOCKS", Color(0xFFF0B44C))
-    ProtocolType.HTTP -> ProtocolStyle(Color(0xFFD67AA8), Color(0xFF2A0D1C), "HTTP", Color(0xFFF28CBC))
+    ProtocolType.TROJAN -> ProtocolStyle(Color(0xFF353C44), Color(0xFFE5E7EB), "TROJAN", Color(0xFFC6CDD3))
+    ProtocolType.SHADOWSOCKS -> ProtocolStyle(Color(0xFF2A3037), Color(0xFFC6CDD3), "SS", Color(0xFF9AA3AB))
+    ProtocolType.WIREGUARD -> ProtocolStyle(Color(0xFF333A42), Color(0xFFF2F4F6), "WG", Color(0xFFE5E7EB))
+    ProtocolType.SOCKS -> ProtocolStyle(Color(0xFF2A3037), Color(0xFFC6CDD3), "SOCKS", Color(0xFF9AA3AB))
+    ProtocolType.HTTP -> ProtocolStyle(Color(0xFF2A3037), Color(0xFFC6CDD3), "HTTP", Color(0xFF9AA3AB))
     ProtocolType.JSON -> ProtocolStyle(Color(0xFF2A3037), Color(0xFFC6CDD3), "JSON", Color(0xFF9AA3AB))
 }
 
@@ -473,8 +471,9 @@ fun ProtocolStrip(protocol: ProtocolType, modifier: Modifier = Modifier) {
 @Composable
 fun PingBadge(pingMs: Long, modifier: Modifier = Modifier) {
     val text = if (pingMs > 0) "$pingMs ms" else "Timeout"
-    val bg = if (pingMs > 0) GreenPill else Color(0xFF394047)
-    val fg = if (pingMs > 0) GreenPillText else TextSoft
+    // v1.0.7: monochrome badges — green is reserved for the "Connected" status dot only.
+    val bg = if (pingMs > 0) Color(0xFFE5E7EB) else Color(0xFF394047)
+    val fg = if (pingMs > 0) Color(0xFF0B0D10) else TextSoft
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(6.dp))

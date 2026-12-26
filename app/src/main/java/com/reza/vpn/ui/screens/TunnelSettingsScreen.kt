@@ -35,7 +35,7 @@ import com.reza.vpn.ui.components.FieldBox
 import com.reza.vpn.ui.components.HairlineDivider
 import com.reza.vpn.ui.components.SectionCard
 import com.reza.vpn.ui.components.SwitchSettingRow
-import com.reza.vpn.ui.theme.Cyan
+import com.reza.vpn.ui.theme.Accent
 import com.reza.vpn.ui.theme.TextPrimary
 import com.reza.vpn.ui.theme.TextSecondary
 
@@ -73,13 +73,13 @@ fun TunnelSettingsScreen(
                 Icon(
                     imageVector = Icons.Outlined.Error,
                     contentDescription = null,
-                    tint = Cyan,
+                    tint = Accent,
                     modifier = Modifier.size(22.dp)
                 )
                 Spacer(Modifier.size(12.dp))
                 Text(
                     text = "Show Logs",
-                    color = Cyan,
+                    color = Accent,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f)
@@ -178,14 +178,14 @@ fun TunnelSettingsScreen(
                 ) {
                     Text(
                         text = if (settings.perAppSet.isEmpty()) "Choose apps" else "${settings.perAppSet.size} app(s) selected",
-                        color = Cyan,
+                        color = Accent,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Medium
                     )
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = Cyan,
+                        tint = Accent,
                         modifier = Modifier.size(24.dp)
                     )
                 }

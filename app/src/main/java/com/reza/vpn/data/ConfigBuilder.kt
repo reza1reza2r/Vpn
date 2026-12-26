@@ -282,13 +282,20 @@ object ConfigBuilder {
             add("address", JsonArray().apply {
                 addresses.forEach { add(it) }
             })
-            if (p.reserved.isNotBlank()) {
-                add("reserved", JsonArray().apply {
-                    splitList(p.reserved).forEach { add(it.toIntOrNull() ?: 0) }
-                })
+            // v1.0.7: Xray-core v26 WireGuardConfig.Reserved is []byte, which encoding/json only
+            // accepts as a base64 string (not an int array), and Build() rejects anything that
+            // is not empty or exactly 3 bytes. Emit base64 only for three valid 0..255 values.
+            val reservedBytes = splitList(p.reserved).map { it.toIntOrNull() }
+            if (reservedBytes.size == 3 && reservedBytes.all { it != null && it in 0..255 }) {
+                addProperty("reserved", base64(reservedBytes.map { it!!.toByte() }))
             }
             addProperty("mtu", if (p.mtu > 0) p.mtu else 1280)
             addProperty("noKernelTun", true)
+            // WireGuardConfig.DNS json tag is `remoteDNS` ([]string of IP literals).
+            val remoteDns = splitList(p.dns)
+            if (remoteDns.isNotEmpty()) {
+                add("remoteDNS", JsonArray().apply { remoteDns.forEach { add(it) } })
+            }
             add("peers", JsonArray().apply {
                 add(JsonObject().apply {
                     addProperty("publicKey", p.peerPublicKey)
@@ -312,6 +319,27 @@ object ConfigBuilder {
             addProperty("protocol", "wireguard")
             add("settings", settings)
         }
+    }
+
+    /** Standard Base64 (with padding), matching what Go's encoding/json expects for []byte. */
+    private fun base64(bytes: List<Byte>): String {
+        val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+        val sb = StringBuilder()
+        var i = 0
+        while (i < bytes.size) {
+            val b0 = bytes[i].toInt() and 0xFF
+            val has1 = i + 1 < bytes.size
+            val has2 = i + 2 < bytes.size
+            val b1 = if (has1) bytes[i + 1].toInt() and 0xFF else 0
+            val b2 = if (has2) bytes[i + 2].toInt() and 0xFF else 0
+            val triple = (b0 shl 16) or (b1 shl 8) or b2
+            sb.append(alphabet[(triple shr 18) and 63])
+            sb.append(alphabet[(triple shr 12) and 63])
+            sb.append(if (has1) alphabet[(triple shr 6) and 63] else '=')
+            sb.append(if (has2) alphabet[triple and 63] else '=')
+            i += 3
+        }
+        return sb.toString()
     }
 
     private fun parseRawOutbound(rawJson: String): JsonObject {

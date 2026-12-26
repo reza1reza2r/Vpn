@@ -297,6 +297,7 @@ class ConfigBuilderTest {
             [Interface]
             PrivateKey = priv=
             Address = 172.16.0.2/32
+            DNS = 1.1.1.1
             MTU = 1280
             [Peer]
             PublicKey = pub=
@@ -313,8 +314,9 @@ class ConfigBuilderTest {
         assertEquals("172.16.0.2/32", settings.getAsJsonArray("address")[0].asString)
         assertEquals(1280, settings.get("mtu").asInt)
         assertTrue(settings.get("noKernelTun").asBoolean)
-        val reserved = settings.getAsJsonArray("reserved").map { it.asInt }
-        assertEquals(listOf(10, 20, 30), reserved)
+        // Xray-core v26 decodes WireGuardConfig.Reserved ([]byte) from a base64 string of 3 bytes.
+        assertEquals("ChQe", settings.get("reserved").asString)
+        assertEquals("1.1.1.1", settings.getAsJsonArray("remoteDNS")[0].asString)
         val peer = settings.getAsJsonArray("peers")[0].asJsonObject
         assertEquals("pub=", peer.get("publicKey").asString)
         assertEquals("psk=", peer.get("preSharedKey").asString)

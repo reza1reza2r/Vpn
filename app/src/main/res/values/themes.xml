@@ -7,5 +7,8 @@
         <item name="android:navigationBarColor">@color/bg</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorAccent">#FFFFFFFF</item>
+        <item name="android:colorControlActivated">#FFFFFFFF</item>
+        <item name="android:colorEdgeEffect">#FFFFFFFF</item>
     </style>
 </resources>

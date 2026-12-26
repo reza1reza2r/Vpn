@@ -2,7 +2,6 @@ package com.reza.vpn.vpn
 
 import android.content.Context
 import com.reza.vpn.BuildConfig
-import com.reza.vpn.data.Repo
 import go.Seq
 import libv2ray.Libv2ray
 import java.io.File
@@ -97,7 +96,14 @@ object CoreEnv {
             } catch (_: Throwable) {
                 // ConfigBuilder is defensive: geo rules get stripped if the files are missing.
             }
-            Libv2ray.initCoreEnv(targetDir.absolutePath, Repo.deviceId)
+            // v1.0.7 fix: libv2ray v26.12.22 InitCoreEnv(envPath, key) only sets the
+            // `xray.xudp.basekey` env var when key is non-empty; Xray-core's
+            // common/xudp.reloadEnvSettings() treats an empty var as "generate a random
+            // 32-byte key" (ensureBaseKey). Xray-core requires the var — when set — to be
+            // base64.RawURLEncoding of exactly 32 bytes; passing the UUID deviceId (which is
+            // needed only for X-HWID subscription headers) crashed core start with
+            // `xray.xudp.basekey: invalid value (BaseKey must be 32 bytes)`.
+            Libv2ray.initCoreEnv(targetDir.absolutePath, "")
             initialized = true
         }
     }
