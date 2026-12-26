@@ -14,7 +14,8 @@ val rezaKeyAlias: String = System.getenv("REZA_KEY_ALIAS") ?: "reza"
 
 android {
     namespace = "com.reza.vpn"
-    // v1.0.3: match v2rayNG 2.3.15 (Android 17 / One UI 9) — compile & target SDK 37.
+    // v1.0.4: match v2rayNG 2.3.15 (Android 17 / One UI 9) — compile & target SDK 37,
+    // <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="vpn" />.
     compileSdk = 37
     buildToolsVersion = "37.0.0"
 
@@ -22,10 +23,10 @@ android {
         applicationId = "com.reza.vpn"
         minSdk = 24
         targetSdk = 37
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 5
+        versionName = "1.0.4"
 
-        // v1.0.3 is an arm64-v8a build (Reza's Galaxy A54, same ABI as v2rayNG 2.3.15 arm64).
+        // v1.0.4 is an arm64-v8a build (Reza's Galaxy A54, same ABI as v2rayNG 2.3.15 arm64).
         // Override with -PABI_FILTER="armeabi-v7a,arm64-v8a,x86,x86_64" for a universal build.
         val abiFilter = providers.gradleProperty("ABI_FILTER").getOrElse("arm64-v8a")
         ndk {
