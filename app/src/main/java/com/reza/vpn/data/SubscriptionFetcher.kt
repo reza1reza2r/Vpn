@@ -10,7 +10,8 @@ object SubscriptionFetcher {
         val profiles: List<Profile> = emptyList(),
         val info: SubUserinfo? = null,
         val announcement: String = "",
-        val error: String? = null
+        val error: String? = null,
+        val report: ImportReport = ImportReport()
     )
 
     fun userAgent(kind: String): String = when (kind) {
@@ -48,10 +49,12 @@ object SubscriptionFetcher {
                 ?: ""
             val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             val info = Parser.parseSubscriptionUserinfo(rawHeader)
-            val profiles = Parser.parseContent(body, sub.id).map {
-                it.copy(subscriptionId = sub.id, updatedAt = System.currentTimeMillis())
+            val report = Parser.parseContentReport(body, sub.id).let { r ->
+                r.copy(profiles = r.profiles.map {
+                    it.copy(subscriptionId = sub.id, updatedAt = System.currentTimeMillis())
+                })
             }
-            Result(profiles = profiles, info = info, announcement = announcement)
+            Result(profiles = report.profiles, info = info, announcement = announcement, report = report)
         } catch (e: Exception) {
             Result(error = e.message ?: e.javaClass.simpleName)
         } finally {

@@ -1,5 +1,6 @@
 package com.reza.vpn.vpn
 
+import android.content.Context
 import com.reza.vpn.data.ConfigBuilder
 import com.reza.vpn.data.Profile
 import com.reza.vpn.data.ProtocolType
@@ -14,8 +15,13 @@ import libv2ray.Libv2ray
 
 object PingTester {
     /** Measures real latency through Xray-core (`measureOutboundDelay`). Returns ms or -1 on failure. */
-    suspend fun ping(profile: Profile, allowInsecure: Boolean): Long = withContext(Dispatchers.IO) {
+    suspend fun ping(context: Context, profile: Profile, allowInsecure: Boolean): Long = withContext(Dispatchers.IO) {
         try {
+            // v1.0.5: make sure Xray's env (and geoip/geosite files) are ready before measuring.
+            try {
+                CoreEnv.ensureInitialized(context.applicationContext)
+            } catch (_: Throwable) {
+            }
             val config = if (profile.protocol == ProtocolType.JSON) {
                 ConfigBuilder.buildForMeasure(profile, allowInsecure)
             } else {
@@ -41,6 +47,7 @@ object PingTester {
 
     /** Pings many profiles concurrently (max 6 at a time) and reports each result. */
     suspend fun pingAll(
+        context: Context,
         profiles: List<Profile>,
         allowInsecure: Boolean,
         onStart: (Profile) -> Unit = {},
@@ -51,7 +58,7 @@ object PingTester {
             async(Dispatchers.IO) {
                 semaphore.withPermit {
                     withContext(Dispatchers.Main) { onStart(profile) }
-                    val result = ping(profile, allowInsecure)
+                    val result = ping(context, profile, allowInsecure)
                     withContext(Dispatchers.Main) { onResult(profile, result) }
                 }
             }

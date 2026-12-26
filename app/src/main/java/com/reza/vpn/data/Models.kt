@@ -48,6 +48,8 @@ data class Profile(
     val shortId: String = "",
     val spiderX: String = "",
     val alpn: String = "",
+    /** tcp header obfuscation, e.g. "http" (vless/vmess `headerType=http`). */
+    val headerType: String = "",
     val allowInsecure: Boolean = false,
     // WireGuard
     val privateKey: String = "",
@@ -91,7 +93,11 @@ data class Subscription(
     val total: Long = 0L,
     val expire: Long = 0L,
     val lastUpdate: Long = 0L,
-    val announcement: String = ""
+    val announcement: String = "",
+    // v1.0.5: result of the last import ("Added: X, Skipped: Y (…)"); nullable because older
+    // persisted subscriptions predate these fields (Gson bypasses Kotlin defaults).
+    val lastSummary: String? = null,
+    val lastSkipped: Int = 0
 )
 
 data class AppSettings(
@@ -128,6 +134,33 @@ data class SubUserinfo(
     val total: Long = 0L,
     val expire: Long = 0L
 )
+
+/** One subscription/clipboard entry that could not be imported, with scheme and reason. */
+data class SkippedConfig(
+    val scheme: String = "",
+    val reason: String = ""
+)
+
+/** Result of parsing a subscription body or clipboard text. */
+data class ImportReport(
+    val profiles: List<Profile> = emptyList(),
+    val skipped: List<SkippedConfig> = emptyList()
+) {
+    val added: Int get() = profiles.size
+    val skippedCount: Int get() = skipped.size
+
+    /** e.g. `Added: 12, Skipped: 3 (hy2 ×2, tuic ×1 — TUIC is not supported by Xray-core)`. */
+    fun summary(): String {
+        val base = "Added: $added, Skipped: $skippedCount"
+        if (skipped.isEmpty()) return base
+        val grouped = skipped.groupingBy { it.scheme.ifBlank { "unknown" } }.eachCount()
+            .entries.sortedByDescending { it.value }
+            .joinToString(", ") { "${it.key} ×${it.value}" }
+        val reasons = skipped.map { it.reason }.filter { it.isNotBlank() }.distinct()
+        val reason = if (reasons.size == 1) " — ${reasons.first()}" else ""
+        return "$base ($grouped$reason)"
+    }
+}
 
 fun maskHost(host: String): String {
     val h = host.trim().removePrefix("[").removeSuffix("]")

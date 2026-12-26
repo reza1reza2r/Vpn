@@ -118,23 +118,35 @@ fun AppRoot() {
             subUpdating = subUpdating - sub.id
             if (res.error != null) {
                 toast("Subscription failed: ${res.error}")
-            } else if (res.profiles.isEmpty()) {
-                Repo.updateSubscription(sub.copy(lastUpdate = System.currentTimeMillis()))
-                toast("No configs found in subscription")
             } else {
-                Repo.replaceSubscriptionProfiles(sub.id, res.profiles)
-                val info = res.info
-                Repo.updateSubscription(
-                    sub.copy(
-                        upload = info?.upload ?: sub.upload,
-                        download = info?.download ?: sub.download,
-                        total = info?.total ?: sub.total,
-                        expire = info?.expire ?: sub.expire,
-                        lastUpdate = System.currentTimeMillis(),
-                        announcement = if (Repo.settings.value.subShowAnnouncements) res.announcement else ""
+                val report = res.report
+                val summary = report.summary()
+                if (res.profiles.isEmpty()) {
+                    Repo.updateSubscription(
+                        sub.copy(
+                            lastUpdate = System.currentTimeMillis(),
+                            lastSummary = summary,
+                            lastSkipped = report.skipped.size
+                        )
                     )
-                )
-                toast("${sub.name}: ${res.profiles.size} configs updated")
+                    toast("${sub.name}: $summary")
+                } else {
+                    Repo.replaceSubscriptionProfiles(sub.id, res.profiles)
+                    val info = res.info
+                    Repo.updateSubscription(
+                        sub.copy(
+                            upload = info?.upload ?: sub.upload,
+                            download = info?.download ?: sub.download,
+                            total = info?.total ?: sub.total,
+                            expire = info?.expire ?: sub.expire,
+                            lastUpdate = System.currentTimeMillis(),
+                            announcement = if (Repo.settings.value.subShowAnnouncements) res.announcement else "",
+                            lastSummary = summary,
+                            lastSkipped = report.skipped.size
+                        )
+                    )
+                    toast("${sub.name}: $summary")
+                }
             }
         }
     }
@@ -161,10 +173,10 @@ fun AppRoot() {
             }
             return
         }
-        val list = Parser.parseContent(trimmed)
-        if (list.isNotEmpty()) {
-            Repo.addProfiles(list)
-            toast("Imported ${list.size} config(s) from $sourceLabel")
+        val report = Parser.parseContentReport(trimmed)
+        if (report.profiles.isNotEmpty()) {
+            Repo.addProfiles(report.profiles)
+            toast("Imported from $sourceLabel: ${report.summary()}")
             return
         }
         if (Parser.isSubscriptionUrl(trimmed)) {
@@ -172,7 +184,10 @@ fun AppRoot() {
             addSubscription("Sub_${host.take(6)}", trimmed)
             toast("Subscription added")
         } else {
-            toast("No valid config found in $sourceLabel")
+            toast(
+                if (report.skipped.isEmpty()) "No valid config found in $sourceLabel"
+                else "Not imported: ${report.summary()}"
+            )
         }
     }
 
@@ -234,7 +249,7 @@ fun AppRoot() {
                     if (best.ping <= 0) {
                         var bestPing = Long.MAX_VALUE
                         for (p in all) {
-                            val ms = PingTester.ping(p, s.allowInsecure)
+                            val ms = PingTester.ping(context, p, s.allowInsecure)
                             Repo.setPing(p.id, ms)
                             if (ms > 0 && ms < bestPing) {
                                 bestPing = ms
@@ -286,7 +301,7 @@ fun AppRoot() {
         if (!pinging.contains(profile.id)) {
             scope.launch {
                 Repo.setPinging(profile.id, true)
-                val ms = PingTester.ping(profile, Repo.settings.value.allowInsecure)
+                val ms = PingTester.ping(context, profile, Repo.settings.value.allowInsecure)
                 Repo.setPing(profile.id, ms)
                 Repo.setPinging(profile.id, false)
             }
@@ -298,6 +313,7 @@ fun AppRoot() {
             scope.launch {
                 toast("Pinging ${targets.size} configs…")
                 PingTester.pingAll(
+                    context = context,
                     profiles = targets,
                     allowInsecure = Repo.settings.value.allowInsecure,
                     onStart = { Repo.setPinging(it.id, true) },

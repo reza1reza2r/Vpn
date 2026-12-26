@@ -215,4 +215,83 @@ class ConfigBuilderTest {
         val kwRule = arr.first { it.asJsonObject.get("domain")?.asJsonArray?.get(0)?.asString == "keyword:ads" }.asJsonObject
         assertEquals("block", kwRule.get("outboundTag").asString)
     }
+
+    // ───────────────────────── v1.0.5 missing-geodata fallback ─────────────────────────
+
+    @Test
+    fun missingGeoipStripsGeoRulesAndUsesLiteralPrivateCidrs() {
+        val json = ConfigBuilder.build(
+            vlessProfile(),
+            ConfigBuilder.Options(hasGeoip = false, hasGeosite = false)
+        )
+        val routing = JsonParser.parseString(json).asJsonObject.getAsJsonObject("routing")
+        val routingStr = routing.toString()
+        assertFalse(routingStr.contains("geoip:"))
+        assertFalse(routingStr.contains("geosite:"))
+        val rules = routing.getAsJsonArray("rules")
+        val directRule = rules.first { it.asJsonObject.get("outboundTag")?.asString == "direct" }.asJsonObject
+        val ips = directRule.getAsJsonArray("ip").map { it.asString }
+        assertTrue(ips.contains("10.0.0.0/8"))
+        assertTrue(ips.contains("192.168.0.0/16"))
+        // proxy catch-all still last
+        assertEquals("proxy", rules[rules.size() - 1].asJsonObject.get("outboundTag").asString)
+    }
+
+    @Test
+    fun missingGeodataStillStartsWithGeoipPresent() {
+        val json = ConfigBuilder.build(vlessProfile(), ConfigBuilder.Options())
+        val routing = JsonParser.parseString(json).asJsonObject.getAsJsonObject("routing")
+        val directRule = routing.getAsJsonArray("rules")
+            .first { it.asJsonObject.get("outboundTag")?.asString == "direct" }.asJsonObject
+        val ips = directRule.getAsJsonArray("ip").map { it.asString }
+        assertTrue(ips.contains("geoip:ir"))
+        assertTrue(ips.contains("geoip:private"))
+    }
+
+    @Test
+    fun customGeoRulesAreFilteredWhenGeodataMissing() {
+        val rules = listOf(
+            "ip:geoip:ir -> direct",
+            "{\"type\":\"field\",\"domain\":[\"geosite:category-ads-all\"],\"outboundTag\":\"block\"}",
+            "domain:example.com -> direct",
+            "{\"type\":\"field\",\"ip\":[\"geoip:cn\"],\"outboundTag\":\"direct\"}"
+        )
+        val json = ConfigBuilder.build(
+            vlessProfile(),
+            ConfigBuilder.Options(customRules = rules, routeMode = "bypass_lan", hasGeoip = false, hasGeosite = false)
+        )
+        val routingStr = JsonParser.parseString(json).asJsonObject.getAsJsonObject("routing").toString()
+        assertFalse(routingStr.contains("geoip:"))
+        assertFalse(routingStr.contains("geosite:"))
+        val arr = JsonParser.parseString(json).asJsonObject.getAsJsonObject("routing").getAsJsonArray("rules")
+        assertTrue(arr.any { it.asJsonObject.get("domain")?.asJsonArray?.get(0)?.asString == "full:example.com" })
+        val bypass = arr.first {
+            it.asJsonObject.get("outboundTag")?.asString == "direct" && it.asJsonObject.has("ip")
+        }.asJsonObject
+        assertTrue(bypass.getAsJsonArray("ip").map { it.asString }.contains("10.0.0.0/8"))
+    }
+
+    @Test
+    fun rawJsonGeoRulesAreStrippedWhenGeodataMissing() {
+        val raw = """{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"a.com","port":443,"users":[{"id":"u"}]}]}},{"protocol":"freedom","tag":"direct"}],"routing":{"rules":[{"type":"field","ip":["geoip:ir"],"outboundTag":"direct"},{"type":"field","domain":["geosite:cn"],"outboundTag":"direct"},{"type":"field","domain":["full:a.com"],"outboundTag":"direct"}]}}"""
+        val p = Profile(name = "raw", protocol = ProtocolType.JSON, rawJson = raw)
+        val json = ConfigBuilder.build(p, ConfigBuilder.Options(hasGeoip = false, hasGeosite = false))
+        val routingStr = JsonParser.parseString(json).asJsonObject.getAsJsonObject("routing").toString()
+        assertFalse(routingStr.contains("geoip:"))
+        assertFalse(routingStr.contains("geosite:"))
+        assertTrue(routingStr.contains("full:a.com"))
+    }
+
+    @Test
+    fun tcpHttpHeaderObfuscationIsEmitted() {
+        val p = Parser.parseUri("vless://uuid@a.com:8080?security=none&type=tcp&headerType=http&host=cdn.com&path=%2Fh#tcp-http")!!
+        assertEquals("http", p.headerType)
+        val stream = ConfigBuilder.streamSettings(p, false)
+        assertEquals("tcp", stream.get("network").asString)
+        val header = stream.getAsJsonObject("tcpSettings").getAsJsonObject("header")
+        assertEquals("http", header.get("type").asString)
+        val request = header.getAsJsonObject("request")
+        assertEquals("/h", request.getAsJsonArray("path")[0].asString)
+        assertEquals("cdn.com", request.getAsJsonObject("headers").getAsJsonArray("Host")[0].asString)
+    }
 }

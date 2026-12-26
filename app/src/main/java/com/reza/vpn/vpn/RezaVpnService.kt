@@ -4,7 +4,6 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
@@ -16,7 +15,6 @@ import com.reza.vpn.MainActivity
 import com.reza.vpn.R
 import com.reza.vpn.data.ConfigBuilder
 import com.reza.vpn.data.Repo
-import go.Seq
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -27,7 +25,6 @@ import kotlinx.coroutines.launch
 import libv2ray.CoreCallbackHandler
 import libv2ray.CoreController
 import libv2ray.Libv2ray
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Android VpnService that hands the TUN interface directly to Xray-core's `tun` inbound
@@ -43,8 +40,6 @@ class RezaVpnService : VpnService() {
         private const val VPN_MTU = 1500
         private const val VPN_ADDRESS_V4 = "10.10.14.1"
         private const val VPN_ADDRESS_V6 = "fc00::10:10:14:1"
-
-        private val coreEnvInitialized = AtomicBoolean(false)
 
         @Volatile
         var activeController: CoreController? = null
@@ -183,8 +178,30 @@ class RezaVpnService : VpnService() {
             VpnController.onError("No config selected")
             return false
         }
+        // v1.0.5: extract geoip.dat / geosite.dat from APK assets into app_assets BEFORE building
+        // the config, so geoip:ir & friends are only emitted when the files are really on disk.
+        try {
+            CoreEnv.ensureInitialized(applicationContext)
+        } catch (e: Throwable) {
+            VpnController.log("Core env init warning: ${e.message ?: e.javaClass.simpleName}")
+        }
+        val hasGeoip = CoreEnv.hasGeoip(this)
+        val hasGeosite = CoreEnv.hasGeosite(this)
+        if (!hasGeoip || !hasGeosite) {
+            VpnController.log(
+                "Geodata missing (geoip=${hasGeoip}, geosite=${hasGeosite}) — geo rules stripped from routing"
+            )
+        } else {
+            VpnController.log("Geodata ready in ${CoreEnv.dir(this).absolutePath}")
+        }
         val settings = Repo.settings.value
-        val options = ConfigBuilder.Options.from(settings, includeTun = true, mtu = VPN_MTU)
+        val options = ConfigBuilder.Options.from(
+            settings,
+            includeTun = true,
+            mtu = VPN_MTU,
+            hasGeoip = hasGeoip,
+            hasGeosite = hasGeosite
+        )
         val configJson = try {
             ConfigBuilder.build(profile, options)
         } catch (e: Exception) {
@@ -240,7 +257,8 @@ class RezaVpnService : VpnService() {
         vpnInterface = pfd
 
         try {
-            initCoreEnv()
+            // CoreEnv.ensureInitialized was already run above (idempotent); re-assert it is ready.
+            CoreEnv.ensureInitialized(applicationContext)
             val ctrl = controller ?: Libv2ray.newCoreController(callback).also { controller = it }
             ctrl.startLoop(configJson, pfd.fd)
             activeController = ctrl
@@ -283,20 +301,6 @@ class RezaVpnService : VpnService() {
                     builder.addAllowedApplication(pkg)
                 } catch (_: PackageManager.NameNotFoundException) {
                 }
-            }
-        }
-    }
-
-    private fun initCoreEnv() {
-        if (coreEnvInitialized.compareAndSet(false, true)) {
-            try {
-                Seq.setContext(applicationContext)
-                val envPath = getDir("assets", Context.MODE_PRIVATE).absolutePath
-                Libv2ray.initCoreEnv(envPath, Repo.deviceId)
-                VpnController.log("Xray core env initialized: ${Libv2ray.checkVersionX()}")
-            } catch (e: Throwable) {
-                coreEnvInitialized.set(false)
-                throw e
             }
         }
     }

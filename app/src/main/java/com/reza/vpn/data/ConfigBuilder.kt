@@ -39,10 +39,20 @@ object ConfigBuilder {
         val includeTun: Boolean = true,
         val mtu: Int = 1500,
         val logLevel: String = "warning",
-        val customRules: List<String> = emptyList()
+        val customRules: List<String> = emptyList(),
+        // v1.0.5: when geoip.dat / geosite.dat are not on disk, geoip:/geosite: rules are stripped
+        // instead of letting Xray-core refuse to start ("failed to open geoip.dat").
+        val hasGeoip: Boolean = true,
+        val hasGeosite: Boolean = true
     ) {
         companion object {
-            fun from(settings: AppSettings, includeTun: Boolean = true, mtu: Int = 1500): Options = Options(
+            fun from(
+                settings: AppSettings,
+                includeTun: Boolean = true,
+                mtu: Int = 1500,
+                hasGeoip: Boolean = true,
+                hasGeosite: Boolean = true
+            ): Options = Options(
                 socksPort = settings.socksPort,
                 httpPort = settings.httpPort,
                 enableLocalProxy = settings.enableLocalProxy,
@@ -56,7 +66,9 @@ object ConfigBuilder {
                 allowInsecure = settings.allowInsecure,
                 includeTun = includeTun,
                 mtu = mtu,
-                customRules = settings.customRules
+                customRules = settings.customRules,
+                hasGeoip = hasGeoip,
+                hasGeosite = hasGeosite
             )
         }
     }
@@ -449,8 +461,23 @@ object ConfigBuilder {
                 })
             }
             "tcp" -> {
-                if (p.hostHeader.isNotBlank() && p.network.equals("tcp", true) && p.security.equals("none", true)) {
-                    // http header obfuscation is rare; keep plain tcp unless explicitly requested
+                if (p.headerType.equals("http", true)) {
+                    // HTTP header obfuscation over plain TCP (vless/vmess `headerType=http`)
+                    ss.add("tcpSettings", JsonObject().apply {
+                        add("header", JsonObject().apply {
+                            addProperty("type", "http")
+                            add("request", JsonObject().apply {
+                                add("path", JsonArray().apply { add(p.path.ifBlank { "/" }) })
+                                if (p.hostHeader.isNotBlank()) {
+                                    add("headers", JsonObject().apply {
+                                        add("Host", JsonArray().apply {
+                                            p.hostHeader.split(",").map { it.trim() }.filter { it.isNotEmpty() }.forEach { add(it) }
+                                        })
+                                    })
+                                }
+                            })
+                        })
+                    })
                 }
             }
         }
@@ -546,22 +573,33 @@ object ConfigBuilder {
                 addProperty("outboundTag", TAG_DNS)
             })
         }
-        opt.customRules.forEach { line -> parseCustomRule(line)?.let { rules.add(it) } }
+        opt.customRules.forEach { line ->
+            parseCustomRule(line)
+                ?.let { filterGeoRule(it, opt.hasGeoip, opt.hasGeosite) }
+                ?.let { rules.add(it) }
+        }
         when (opt.routeMode) {
             "global" -> Unit
             "bypass_lan" -> rules.add(JsonObject().apply {
                 addProperty("type", "field")
-                add("ip", JsonArray().apply { add("geoip:private") })
+                add("ip", privateIpArray(opt.hasGeoip))
                 addProperty("outboundTag", TAG_DIRECT)
             })
-            else -> rules.add(JsonObject().apply {
-                addProperty("type", "field")
-                add("ip", JsonArray().apply {
-                    add("geoip:ir")
-                    add("geoip:private")
-                })
-                addProperty("outboundTag", TAG_DIRECT)
-            })
+            else -> {
+                val ipRule = JsonObject().apply {
+                    addProperty("type", "field")
+                    add("ip", JsonArray().apply {
+                        if (opt.hasGeoip) {
+                            add("geoip:ir")
+                            add("geoip:private")
+                        } else {
+                            PRIVATE_CIDRS.forEach { add(it) }
+                        }
+                    })
+                    addProperty("outboundTag", TAG_DIRECT)
+                }
+                rules.add(ipRule)
+            }
         }
         rules.add(JsonObject().apply {
             addProperty("type", "field")
@@ -572,6 +610,54 @@ object ConfigBuilder {
             addProperty("domainStrategy", if (opt.routeMode == "global") "AsIs" else "IPIfNonMatch")
             add("rules", rules)
         }
+    }
+
+    /** Literal private-range CIDRs, used when geoip.dat is unavailable so LAN traffic still goes direct. */
+    private val PRIVATE_CIDRS = listOf(
+        "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "169.254.0.0/16",
+        "::1/128", "fc00::/7", "fe80::/10"
+    )
+
+    private fun privateIpArray(hasGeoip: Boolean): JsonArray = JsonArray().apply {
+        if (hasGeoip) {
+            add("geoip:private")
+        } else {
+            PRIVATE_CIDRS.forEach { add(it) }
+        }
+    }
+
+    /**
+     * Removes `geoip:` entries from `ip` and `geosite:` entries from `domain` when the matching
+     * geodata file is missing, and drops the rule entirely if nothing is left to match.
+     */
+    fun filterGeoRule(rule: JsonObject, hasGeoip: Boolean, hasGeosite: Boolean): JsonObject? {
+        if (hasGeoip && hasGeosite) return rule
+        val copy = rule.deepCopy()
+        if (!hasGeoip) {
+            val ip = copy.getAsJsonArray("ip")
+            if (ip != null) {
+                val kept = JsonArray()
+                ip.forEach { el ->
+                    val s = el.takeIf { it.isJsonPrimitive }?.asString ?: return@forEach
+                    if (!s.startsWith("geoip:", ignoreCase = true)) kept.add(s)
+                }
+                if (kept.size() == 0) copy.remove("ip") else copy.add("ip", kept)
+            }
+        }
+        if (!hasGeosite) {
+            val domain = copy.getAsJsonArray("domain")
+            if (domain != null) {
+                val kept = JsonArray()
+                domain.forEach { el ->
+                    val s = el.takeIf { it.isJsonPrimitive }?.asString ?: return@forEach
+                    if (!s.startsWith("geosite:", ignoreCase = true)) kept.add(s)
+                }
+                if (kept.size() == 0) copy.remove("domain") else copy.add("domain", kept)
+            }
+        }
+        val hasCondition = listOf("ip", "domain", "port", "network", "inboundTag", "protocol", "source", "user")
+            .any { copy.has(it) }
+        return if (hasCondition) copy else null
     }
 
     /** Parses a custom routing rule: JSON object, or `kind:value -> direct|proxy|block`. */
@@ -677,6 +763,16 @@ object ConfigBuilder {
                 addProperty("domainStrategy", "AsIs")
                 add("rules", JsonArray())
             })
+        } else if (!opt.hasGeoip || !opt.hasGeosite) {
+            // Raw JSON configs may reference geoip:/geosite: too — strip them when the .dat files are missing.
+            root.getAsJsonObject("routing")?.getAsJsonArray("rules")?.let { rules ->
+                val filtered = JsonArray()
+                rules.forEach { el ->
+                    val rule = el.takeIf { it.isJsonObject }?.asJsonObject ?: run { filtered.add(el); return@forEach }
+                    filterGeoRule(rule, opt.hasGeoip, opt.hasGeosite)?.let { filtered.add(it) }
+                }
+                root.getAsJsonObject("routing")?.add("rules", filtered)
+            }
         }
         return root.toString()
     }

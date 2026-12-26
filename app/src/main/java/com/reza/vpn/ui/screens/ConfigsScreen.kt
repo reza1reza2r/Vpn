@@ -473,6 +473,16 @@ private fun SubscriptionCard(
                         fontSize = 12.5.sp
                     )
                 }
+                val summary = sub.lastSummary
+                if (!summary.isNullOrBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Last import: $summary",
+                        color = if (sub.lastSkipped > 0) Cyan else TextSoft,
+                        fontSize = 11.5.sp,
+                        lineHeight = 15.sp
+                    )
+                }
             }
             Spacer(Modifier.width(6.dp))
             Box {
