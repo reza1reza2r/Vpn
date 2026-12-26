@@ -60,6 +60,7 @@ import com.reza.vpn.ui.theme.BorderCol
 import com.reza.vpn.ui.theme.BorderSoft
 import com.reza.vpn.ui.theme.CardAlt
 import com.reza.vpn.ui.theme.CardBg
+import com.reza.vpn.ui.theme.CardBgHigh
 import com.reza.vpn.ui.theme.Cyan
 import com.reza.vpn.ui.theme.CyanBright
 import com.reza.vpn.ui.theme.CyanTint
@@ -116,7 +117,7 @@ fun Modifier.glass(
             )
         }
         drawContent()
-        drawOutline(outline = outline, brush = border, style = Stroke(width = 1.dp.toPx()))
+        drawPath(path = path, brush = border, style = Stroke(width = 1.dp.toPx()))
         // second hairline highlight for crisp glass edge
         drawPath(
             path = path,

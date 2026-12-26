@@ -14,6 +14,13 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
+
+        // Default to arm64-v8a (all modern phones, including Reza's Samsung) to keep the APK small.
+        // Override with -PABI_FILTER="arm64-v8a,armeabi-v7a" for a wider build.
+        val abiFilter = providers.gradleProperty("ABI_FILTER").getOrElse("arm64-v8a")
+        ndk {
+            abiFilters += abiFilter.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        }
     }
 
     buildTypes {

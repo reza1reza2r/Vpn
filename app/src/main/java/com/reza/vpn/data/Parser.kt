@@ -106,21 +106,21 @@ object Parser {
             host = host,
             port = parsed.port,
             uuid = decodeComponent(parsed.userInfo),
-            method = q["encryption"] ?: "none",
-            flow = q["flow"] ?: "",
+            method = decodeComponent(q["encryption"] ?: "none"),
+            flow = decodeComponent(q["flow"] ?: ""),
             network = type,
             security = (q["security"] ?: "none").lowercase(),
-            sni = q["sni"] ?: q["peer"] ?: "",
-            hostHeader = q["host"] ?: "",
+            sni = decodeComponent(q["sni"] ?: q["peer"] ?: ""),
+            hostHeader = decodeComponent(q["host"] ?: ""),
             path = decodeComponent(q["path"] ?: ""),
-            serviceName = q["serviceName"] ?: "",
-            mode = q["mode"] ?: "",
-            authority = q["authority"] ?: "",
-            fingerprint = q["fp"] ?: "",
-            publicKey = q["pbk"] ?: "",
-            shortId = q["sid"] ?: "",
-            spiderX = q["spx"] ?: "",
-            alpn = q["alpn"] ?: "",
+            serviceName = decodeComponent(q["serviceName"] ?: ""),
+            mode = decodeComponent(q["mode"] ?: ""),
+            authority = decodeComponent(q["authority"] ?: ""),
+            fingerprint = decodeComponent(q["fp"] ?: ""),
+            publicKey = decodeComponent(q["pbk"] ?: ""),
+            shortId = decodeComponent(q["sid"] ?: ""),
+            spiderX = decodeComponent(q["spx"] ?: ""),
+            alpn = decodeComponent(q["alpn"] ?: ""),
             allowInsecure = isTrue(q["allowInsecure"]) || isTrue(q["insecure"]) || isTrue(q["allow_insecure"]),
             rawUri = uri
         )
@@ -184,20 +184,20 @@ object Parser {
             host = parsed.host,
             port = parsed.port,
             password = decodeComponent(parsed.userInfo),
-            flow = q["flow"] ?: "",
+            flow = decodeComponent(q["flow"] ?: ""),
             network = type,
             security = (q["security"] ?: "tls").lowercase(),
-            sni = q["sni"] ?: q["peer"] ?: "",
-            hostHeader = q["host"] ?: "",
+            sni = decodeComponent(q["sni"] ?: q["peer"] ?: ""),
+            hostHeader = decodeComponent(q["host"] ?: ""),
             path = decodeComponent(q["path"] ?: ""),
-            serviceName = q["serviceName"] ?: "",
-            mode = q["mode"] ?: "",
-            authority = q["authority"] ?: "",
-            fingerprint = q["fp"] ?: "",
-            publicKey = q["pbk"] ?: "",
-            shortId = q["sid"] ?: "",
-            spiderX = q["spx"] ?: "",
-            alpn = q["alpn"] ?: "",
+            serviceName = decodeComponent(q["serviceName"] ?: ""),
+            mode = decodeComponent(q["mode"] ?: ""),
+            authority = decodeComponent(q["authority"] ?: ""),
+            fingerprint = decodeComponent(q["fp"] ?: ""),
+            publicKey = decodeComponent(q["pbk"] ?: ""),
+            shortId = decodeComponent(q["sid"] ?: ""),
+            spiderX = decodeComponent(q["spx"] ?: ""),
+            alpn = decodeComponent(q["alpn"] ?: ""),
             allowInsecure = isTrue(q["allowInsecure"]) || isTrue(q["insecure"]),
             rawUri = uri
         )
@@ -345,8 +345,10 @@ object Parser {
                             host = first.str("address")
                             port = first.str("port").toIntOrNull() ?: 0
                         } else if (peers != null) {
-                            val endpoint = peers.firstOrNull()?.takeIf { it.isJsonObject }?.asJsonObject?.str("endpoint")
-                            splitHostPort(endpoint)?.let { host = it.first; port = it.second }
+                            val endpoint = peers.firstOrNull()?.takeIf { it.isJsonObject }?.asJsonObject?.str("endpoint").orEmpty()
+                            if (endpoint.isNotBlank()) {
+                                splitHostPort(endpoint)?.let { host = it.first; port = it.second }
+                            }
                         }
                     }
                     if (name.isBlank()) name = ob.str("tag")

@@ -12,3 +12,9 @@ local.properties
 /app/libs/libv2ray.aar
 *.apk
 *.aab
+
+# local build leftovers
+?/
+hs_err_pid*.log
+app/build/
+build/
