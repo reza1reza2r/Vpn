@@ -13,6 +13,10 @@ local.properties
 *.apk
 *.aab
 
+# Signing keystore: never commit
+*.jks
+*.keystore
+
 # local build leftovers
 ?/
 hs_err_pid*.log

@@ -4,6 +4,14 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Release signing: the keystore (reza-release.jks) and its password are local secrets only and
+// are never committed (.gitignore covers *.jks). Provide the password through the
+// REZA_KEYSTORE_PASSWORD environment variable; when either is missing the release build is
+// produced unsigned so CI/other machines can still compile it.
+val rezaKeystore = rootProject.file("reza-release.jks")
+val rezaKeystorePassword: String? = System.getenv("REZA_KEYSTORE_PASSWORD")
+val rezaKeyAlias: String = System.getenv("REZA_KEY_ALIAS") ?: "reza"
+
 android {
     namespace = "com.reza.vpn"
     compileSdk = 35
@@ -12,8 +20,8 @@ android {
         applicationId = "com.reza.vpn"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
 
         // Default to arm64-v8a (all modern phones, including Reza's Samsung) to keep the APK small.
         // Override with -PABI_FILTER="arm64-v8a,armeabi-v7a" for a wider build.
@@ -23,13 +31,30 @@ android {
         }
     }
 
+    signingConfigs {
+        if (rezaKeystore.exists() && !rezaKeystorePassword.isNullOrEmpty()) {
+            create("release") {
+                storeFile = rezaKeystore
+                storePassword = rezaKeystorePassword
+                keyAlias = rezaKeyAlias
+                keyPassword = rezaKeystorePassword
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            isShrinkResources = false
+            isDebuggable = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
@@ -48,6 +73,11 @@ android {
     }
 
     packaging {
+        // Extract native libraries on install (matches android:extractNativeLibs="true").
+        // Required for the 16 KB page size / Android 15+ devices and Xray's libgojni.so.
+        jniLibs {
+            useLegacyPackaging = true
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
