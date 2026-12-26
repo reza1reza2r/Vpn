@@ -14,19 +14,20 @@ val rezaKeyAlias: String = System.getenv("REZA_KEY_ALIAS") ?: "reza"
 
 android {
     namespace = "com.reza.vpn"
-    compileSdk = 35
+    // v1.0.3: match v2rayNG 2.3.15 (Android 17 / One UI 9) — compile & target SDK 37.
+    compileSdk = 37
+    buildToolsVersion = "37.0.0"
 
     defaultConfig {
         applicationId = "com.reza.vpn"
         minSdk = 24
-        targetSdk = 35
-        versionCode = 3
-        versionName = "1.0.2"
+        targetSdk = 37
+        versionCode = 4
+        versionName = "1.0.3"
 
-        // Universal build: include every ABI present inside libv2ray.aar
-        // (armeabi-v7a, arm64-v8a, x86, x86_64) so the APK installs on all Android phones.
-        // Override with -PABI_FILTER="arm64-v8a" for a smaller arm64-only build.
-        val abiFilter = providers.gradleProperty("ABI_FILTER").getOrElse("armeabi-v7a,arm64-v8a,x86,x86_64")
+        // v1.0.3 is an arm64-v8a build (Reza's Galaxy A54, same ABI as v2rayNG 2.3.15 arm64).
+        // Override with -PABI_FILTER="armeabi-v7a,arm64-v8a,x86,x86_64" for a universal build.
+        val abiFilter = providers.gradleProperty("ABI_FILTER").getOrElse("arm64-v8a")
         ndk {
             abiFilters += abiFilter.split(",").map { it.trim() }.filter { it.isNotEmpty() }
         }
@@ -39,9 +40,10 @@ android {
                 storePassword = rezaKeystorePassword
                 keyAlias = rezaKeyAlias
                 keyPassword = rezaKeystorePassword
-                enableV1Signing = true
+                // Match v2rayNG 2.3.15 exactly: APK Signature Scheme v2 only.
+                enableV1Signing = false
                 enableV2Signing = true
-                enableV3Signing = true
+                enableV3Signing = false
             }
         }
     }
