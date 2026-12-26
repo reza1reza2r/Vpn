@@ -48,7 +48,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 shrinking removes the thousands of unused material-icons-extended classes so the
+            // 4-ABI universal APK stays under the 64 MiB GitHub release-asset upload limit.
+            // Obfuscation is disabled in proguard-rules.pro (-dontobfuscate) to stay reflection-safe.
+            isMinifyEnabled = true
             isShrinkResources = false
             isDebuggable = false
             proguardFiles(
