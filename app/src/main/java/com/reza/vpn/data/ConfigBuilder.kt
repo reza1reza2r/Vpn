@@ -461,7 +461,8 @@ object ConfigBuilder {
                 })
             }
             "tcp" -> {
-                if (p.headerType.equals("http", true)) {
+                // Null-safe comparison: profiles persisted before v1.0.5 lack this field (Gson leaves it null).
+                if ("http".equals(p.headerType, ignoreCase = true)) {
                     // HTTP header obfuscation over plain TCP (vless/vmess `headerType=http`)
                     ss.add("tcpSettings", JsonObject().apply {
                         add("header", JsonObject().apply {
